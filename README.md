@@ -73,6 +73,11 @@ Seeding prints the credentials it created. By default that is `admin / admin123`
 (and `staff / staff123` with `--demo`) — change the password from the Staff
 screen before using this for real.
 
+### Deploying
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for a step-by-step Vercel + MongoDB Atlas
+deployment on free tiers.
+
 ### Starting MongoDB locally
 
 ```bash
