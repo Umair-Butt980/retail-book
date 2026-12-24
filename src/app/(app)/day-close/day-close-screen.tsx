@@ -18,7 +18,7 @@ import { useFetch } from "@/hooks/use-fetch";
 import { api, errorMessage } from "@/lib/client";
 import { formatDate, formatDateTime, money, round2 } from "@/lib/format";
 import { dayKey } from "@/lib/date";
-import { SHOP } from "@/lib/shop";
+import { ShopLogo, useShop } from "@/components/shop-provider";
 import { cn } from "@/lib/utils";
 import type { DayClose, Expense, PeriodTotals } from "@/types";
 import { ExpenseDialog } from "../expenses/expense-dialog";
@@ -32,6 +32,7 @@ type Response = {
 };
 
 export function DayCloseScreen() {
+  const shop = useShop();
   const [day, setDay] = useState(() => dayKey());
   const { data, loading, error, reload } = useFetch<Response>(`/api/day-close?day=${day}`);
 
@@ -119,7 +120,10 @@ export function DayCloseScreen() {
 
       {/* Print-only heading */}
       <div className="hidden print:mb-4 print:block">
-        <h1 className="text-lg font-bold">{SHOP.name}</h1>
+        <div className="flex items-center gap-2">
+          <ShopLogo shop={shop} size="sm" />
+          <h1 className="text-lg font-bold">{shop.name}</h1>
+        </div>
         <p className="text-sm">Day statement — {formatDate(day)}</p>
       </div>
 

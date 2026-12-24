@@ -23,6 +23,7 @@ import { api, qs } from "@/lib/client";
 import { formatDateTime, money } from "@/lib/format";
 import { addDays, dayKey, parseDayKey } from "@/lib/date";
 import { downloadSalePdf } from "@/lib/pdf";
+import { useShop } from "@/components/shop-provider";
 import type { Sale } from "@/types";
 
 type Response = {
@@ -38,6 +39,7 @@ const PRESETS = [
 ] as const;
 
 export function SalesScreen({ isAdmin }: { isAdmin: boolean }) {
+  const shop = useShop();
   const [search, setSearch] = useState("");
   const [preset, setPreset] = useState<(typeof PRESETS)[number]["key"]>("today");
   const debouncedSearch = useDebounced(search, 250);
@@ -209,7 +211,7 @@ export function SalesScreen({ isAdmin }: { isAdmin: boolean }) {
               <Eye className="size-4" /> View bill
             </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => downloadSalePdf(sale)}>
+          <DropdownMenuItem onSelect={() => downloadSalePdf(sale, shop)}>
             <Download className="size-4" /> Download PDF
           </DropdownMenuItem>
           {isAdmin ? (

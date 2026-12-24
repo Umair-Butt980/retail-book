@@ -8,10 +8,12 @@ Built with Next.js (App Router), MongoDB/Mongoose, Tailwind CSS and shadcn/ui.
 
 ## What it does
 
-**Billing (POS)** — search or tap products, adjust quantity and rate, apply a
-discount, pick a payment method, and save. Bills print from the browser (A4 or
-thermal) or download as PDF. Admins can edit or delete a bill; stock is corrected
-automatically when they do.
+**Billing (POS)** — the full screen is the product grid; the bill opens as a
+side sheet from the counter button, which always shows the item count and
+running total. Adjust quantity and rate per line, apply a discount, pick a
+payment method. Saving takes you straight to the printable bill and opens the
+print dialog; it can also be downloaded as a PDF. Admins can edit or delete a
+bill, and stock is corrected automatically when they do.
 
 **Inventory** — products with cost price, sale price, unit, category and a
 low-stock alert level. Stock is adjusted automatically by sales and purchases,
@@ -34,6 +36,12 @@ and locks the numbers in. A closed day can be reopened for late entries.
 counter; sales/profit and expense charts; best sellers; vendor balances; low
 stock. Reports produce a profit-and-loss statement for any date range, printable
 or as PDF.
+
+**Shop settings** — the owner sets the shop name, logo initials, phone, address
+and bill footer from Settings → Shop. The logo is the shop's initials in a badge
+(derived from the name, or set by hand), and it appears on the sign-in screen,
+in the header and on every bill. The shop name is also printed as a diagonal
+watermark behind each bill.
 
 **Two roles** — `admin` sees everything. `employee` can only record inventory,
 make sales and print bills; the rest is blocked in both the UI and the API.
@@ -81,9 +89,13 @@ says otherwise, so an Atlas connection string works too.
 | `MONGODB_URI` | Database connection string |
 | `JWT_SECRET` | Signs the auth cookie — required |
 | `SEED_ADMIN_*` | Name, username and password for the seeded admin |
-| `NEXT_PUBLIC_SHOP_NAME` | Shown in the header and on bills |
-| `NEXT_PUBLIC_SHOP_PHONE` / `_ADDRESS` | Printed on bills |
+| `NEXT_PUBLIC_SHOP_NAME` | Starting shop name — after that, edit it in Settings → Shop |
+| `NEXT_PUBLIC_SHOP_PHONE` / `_ADDRESS` | Starting phone and address, likewise |
 | `NEXT_PUBLIC_CURRENCY` | Currency symbol, e.g. `Rs` |
+
+The shop's name, initials, phone, address and bill footer live in the database
+once seeded; the `NEXT_PUBLIC_SHOP_*` variables only provide the starting values.
+Currency stays in the environment, since a shop does not change the money it takes.
 
 ## Scripts
 
@@ -100,8 +112,8 @@ says otherwise, so an Atlas connection string works too.
 ```
 src/
   app/
-    (app)/          screens behind the login — dashboard, pos, inventory,
-                    sales, vendors, purchases, expenses, day-close, reports, users
+    (app)/          screens behind the login — dashboard, pos, inventory, sales,
+                    vendors, purchases, expenses, day-close, reports, users, settings
     api/            route handlers, one folder per resource
     login/          sign-in screen
   components/
@@ -128,6 +140,8 @@ A few decisions worth knowing:
   or the ledger are archived rather than removed.
 - **Days are local calendar days**, keyed as `YYYY-MM-DD`, so a single-store
   timezone never drifts.
+- **The shop identity is one row.** A single-store app has exactly one identity,
+  so settings live in a document with `_id: "shop"` rather than a keyed table.
 
 ## Licence
 

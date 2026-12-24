@@ -103,6 +103,20 @@ export const expenseSchema = z.object({
 
 export const expenseUpdateSchema = expenseSchema.partial();
 
+export const settingsSchema = z.object({
+  name: z.string().trim().min(1, "Shop name is required").max(60, "Shop name is too long"),
+  initials: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .max(3, "Use at most 3 letters")
+    .regex(/^[A-Z0-9]*$/, "Letters and numbers only")
+    .default(""),
+  phone: z.string().trim().max(40).default(""),
+  address: z.string().trim().max(160).default(""),
+  billFooter: z.string().trim().max(160).default(""),
+});
+
 export const dayCloseSchema = z.object({
   day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Day must look like YYYY-MM-DD").optional(),
   openingCash: money.default(0),

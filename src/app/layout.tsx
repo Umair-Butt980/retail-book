@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
-import { SHOP } from "@/lib/shop";
+import { getShopSettings } from "@/lib/shop";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -14,13 +14,16 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: `${SHOP.name} — Shop Manager`,
-    template: `%s · ${SHOP.name}`,
-  },
-  description: "Point of sale, inventory, vendor ledger and daily accounts for a retail shop.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const shop = await getShopSettings();
+  return {
+    title: {
+      default: `${shop.name} — Shop Manager`,
+      template: `%s · ${shop.name}`,
+    },
+    description: "Point of sale, inventory, vendor ledger and daily accounts for a retail shop.",
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

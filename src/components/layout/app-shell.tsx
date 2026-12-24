@@ -3,20 +3,21 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { LogOut, Menu, Store } from "lucide-react";
+import { LogOut, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { SHOP } from "@/lib/shop";
 import { api, errorMessage } from "@/lib/client";
 import { navFor } from "@/components/layout/nav-items";
+import { ShopLogo, useShop } from "@/components/shop-provider";
 import type { SessionUser } from "@/types";
 import { toast } from "sonner";
 
 export function AppShell({ user, children }: { user: SessionUser; children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const shop = useShop();
   const [menuOpen, setMenuOpen] = useState(false);
   const items = navFor(user.role);
   const primary = items.filter((i) => i.primary).slice(0, 5);
@@ -55,14 +56,14 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
     });
 
   return (
-    <div className="flex min-h-dvh flex-col lg:flex-row">
+    <div className="flex min-h-dvh w-full flex-col lg:flex-row">
       {/* Desktop sidebar */}
-      <aside className="bg-background hidden w-60 shrink-0 border-r lg:flex lg:flex-col print:hidden">
-        <div className="flex items-center gap-2 px-4 py-5">
-          <Store className="text-primary size-5" />
-          <span className="truncate font-semibold">{SHOP.name}</span>
+      <aside className="bg-background sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r lg:flex print:hidden">
+        <div className="flex items-center gap-2 px-4 py-4">
+          <ShopLogo shop={shop} size="sm" />
+          <span className="truncate font-semibold">{shop.name}</span>
         </div>
-        <nav className="flex flex-1 flex-col gap-1 px-3">{navLinks()}</nav>
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3">{navLinks()}</nav>
         <div className="border-t p-3">
           <div className="mb-2 px-1">
             <p className="truncate text-sm font-medium">{user.name}</p>
@@ -84,14 +85,16 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
               <Menu className="size-5" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-64 p-0">
+          <SheetContent side="left" className="flex w-64 flex-col p-0">
             <SheetHeader className="px-4 py-4">
               <SheetTitle className="flex items-center gap-2">
-                <Store className="text-primary size-5" /> {SHOP.name}
+                <ShopLogo shop={shop} size="sm" /> {shop.name}
               </SheetTitle>
             </SheetHeader>
-            <nav className="flex flex-col gap-1 px-3">{navLinks(() => setMenuOpen(false))}</nav>
-            <div className="mt-auto border-t p-3">
+            <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3">
+              {navLinks(() => setMenuOpen(false))}
+            </nav>
+            <div className="border-t p-3">
               <p className="px-1 text-sm font-medium">{user.name}</p>
               <p className="text-muted-foreground mb-2 px-1 text-xs capitalize">{user.role}</p>
               <Button variant="ghost" size="sm" className="w-full justify-start" onClick={signOut}>
@@ -100,11 +103,14 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
             </div>
           </SheetContent>
         </Sheet>
-        <Store className="text-primary size-4" />
-        <span className="truncate text-sm font-semibold">{SHOP.name}</span>
+        <ShopLogo shop={shop} size="sm" />
+        <span className="truncate text-sm font-semibold">{shop.name}</span>
       </header>
 
-      <main className="min-w-0 flex-1 pb-20 lg:pb-0 print:pb-0">{children}</main>
+      {/* overflow-x-clip keeps a wide table from scrolling the sidebar off-screen */}
+      <main className="min-w-0 flex-1 overflow-x-clip pb-20 lg:pb-0 print:overflow-visible print:pb-0">
+        {children}
+      </main>
 
       {/* Phone bottom bar — the counter's main navigation */}
       <nav className="bg-background fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t lg:hidden print:hidden">

@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Receipt,
   ScrollText,
+  Settings,
   ShoppingCart,
   Truck,
   Users,
@@ -40,6 +41,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/day-close", label: "Day Close", short: "Close", icon: ScrollText, roles: ["admin"] },
   { href: "/reports", label: "Reports", short: "Reports", icon: BarChart3, roles: ["admin"] },
   { href: "/users", label: "Staff", short: "Staff", icon: Users, roles: ["admin"] },
+  { href: "/settings", label: "Shop settings", short: "Shop", icon: Settings, roles: ["admin"] },
 ];
 
 export function navFor(role: Role) {

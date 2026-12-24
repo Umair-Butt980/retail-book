@@ -23,7 +23,7 @@ import { qs } from "@/lib/client";
 import { formatDate, money, moneyShort, round2 } from "@/lib/format";
 import { addDays, dayKey, dayLabel, parseDayKey } from "@/lib/date";
 import { downloadStatementPdf } from "@/lib/pdf";
-import { SHOP } from "@/lib/shop";
+import { ShopLogo, useShop } from "@/components/shop-provider";
 import { cn } from "@/lib/utils";
 import type { Statement } from "@/types";
 
@@ -38,6 +38,7 @@ const expenseConfig = {
 } satisfies ChartConfig;
 
 export function ReportsScreen() {
+  const shop = useShop();
   const [today] = useState(() => dayKey());
   const [from, setFrom] = useState(() => dayKey(addDays(parseDayKey(dayKey()), -29)));
   const [to, setTo] = useState(today);
@@ -59,7 +60,7 @@ export function ReportsScreen() {
             <Button variant="outline" size="sm" onClick={() => window.print()}>
               <Printer className="size-4" /> Print
             </Button>
-            <Button size="sm" disabled={!data} onClick={() => data && downloadStatementPdf(data)}>
+            <Button size="sm" disabled={!data} onClick={() => data && downloadStatementPdf(data, shop)}>
               <Download className="size-4" /> PDF
             </Button>
           </>
@@ -102,6 +103,7 @@ export function ReportsScreen() {
 }
 
 function StatementBody({ statement }: { statement: Statement }) {
+  const shop = useShop();
   const t = statement.totals;
   const chartData = statement.series.map((point) => ({ ...point, label: dayLabel(point.day) }));
   const margin = t.salesTotal ? Math.round((t.netProfit / t.salesTotal) * 100) : 0;
@@ -109,7 +111,10 @@ function StatementBody({ statement }: { statement: Statement }) {
   return (
     <>
       <div className="hidden print:mb-4 print:block">
-        <h1 className="text-lg font-bold">{SHOP.name}</h1>
+        <div className="flex items-center gap-2">
+          <ShopLogo shop={shop} size="sm" />
+          <h1 className="text-lg font-bold">{shop.name}</h1>
+        </div>
         <p className="text-sm">
           Statement {formatDate(statement.from)} — {formatDate(statement.to)}
         </p>

@@ -2,20 +2,50 @@
 
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { SHOP } from "@/lib/shop";
 import { money, formatDateTime, formatDate } from "@/lib/format";
 import { dayLabel } from "@/lib/date";
+import type { ShopSettings } from "@/lib/shop-config";
 import type { LedgerEntry, Sale, Statement, Vendor } from "@/types";
 
-function header(doc: jsPDF, title: string, subtitle?: string) {
-  doc.setFontSize(16);
+/** jsPDF records the last table's end position on the doc at runtime. */
+function lastTableY(doc: jsPDF, fallback: number) {
+  const withTable = doc as jsPDF & { lastAutoTable?: { finalY: number } };
+  return withTable.lastAutoTable?.finalY ?? fallback;
+}
+
+/** The shop name, large and faint, rotated behind the page contents. */
+function watermark(doc: jsPDF, text: string) {
+  const { width, height } = doc.internal.pageSize;
+  doc.saveGraphicsState();
+  // 8% opacity keeps it visible without fighting the figures on top.
+  doc.setGState(new (doc as unknown as { GState: new (o: object) => unknown }).GState({ opacity: 0.08 }));
   doc.setFont("helvetica", "bold");
-  doc.text(SHOP.name, 14, 18);
+  doc.setFontSize(Math.min(64, (width * 1.6) / Math.max(text.length, 6)) + 18);
+  doc.setTextColor(0);
+  doc.text(text, width / 2, height / 2, { align: "center", angle: 24 });
+  doc.restoreGraphicsState();
+  doc.setTextColor(0);
+}
+
+function header(doc: jsPDF, shop: ShopSettings, title: string, subtitle?: string) {
+  watermark(doc, shop.name);
+
+  // Initials badge, mirroring the logo in the app.
+  doc.setFillColor(23, 23, 23);
+  doc.roundedRect(14, 12, 12, 12, 2.5, 2.5, "F");
+  doc.setTextColor(255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  doc.text(shop.initials, 20, 19.4, { align: "center" });
+
+  doc.setTextColor(0);
+  doc.setFontSize(16);
+  doc.text(shop.name, 30, 20);
 
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
-  let y = 24;
-  for (const line of [SHOP.address, SHOP.phone].filter(Boolean)) {
+  let y = 29;
+  for (const line of [shop.address, shop.phone].filter(Boolean)) {
     doc.text(line, 14, y);
     y += 5;
   }
@@ -34,17 +64,22 @@ function header(doc: jsPDF, title: string, subtitle?: string) {
 }
 
 /** Downloads a one-page invoice for a bill. */
-export function downloadSalePdf(sale: Sale) {
+export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
-  const startY = header(doc, `Bill ${sale.billNo}`, formatDateTime(sale.date));
+  const startY = header(doc, shop, `Bill ${sale.billNo}`, formatDateTime(sale.date));
+  const hasCustomer = Boolean(sale.customerName || sale.customerPhone);
 
-  if (sale.customerName || sale.customerPhone) {
+  if (hasCustomer) {
     doc.setFontSize(9);
-    doc.text(`Customer: ${[sale.customerName, sale.customerPhone].filter(Boolean).join(" · ")}`, 14, startY + 4);
+    doc.text(
+      `Customer: ${[sale.customerName, sale.customerPhone].filter(Boolean).join(" · ")}`,
+      14,
+      startY + 4,
+    );
   }
 
   autoTable(doc, {
-    startY: startY + (sale.customerName || sale.customerPhone ? 9 : 4),
+    startY: startY + (hasCustomer ? 9 : 4),
     head: [["#", "Item", "Qty", "Rate", "Amount"]],
     body: sale.items.map((item, index) => [
       index + 1,
@@ -55,6 +90,8 @@ export function downloadSalePdf(sale: Sale) {
     ]),
     styles: { fontSize: 9, cellPadding: 2 },
     headStyles: { fillColor: [38, 38, 38] },
+    // Let the watermark show through the table body.
+    bodyStyles: { fillColor: undefined },
     columnStyles: {
       0: { cellWidth: 10 },
       2: { halign: "right" },
@@ -71,8 +108,7 @@ export function downloadSalePdf(sale: Sale) {
   ];
 
   autoTable(doc, {
-    // @ts-expect-error autoTable attaches lastAutoTable to the doc at runtime
-    startY: (doc.lastAutoTable?.finalY ?? startY) + 4,
+    startY: lastTableY(doc, startY) + 4,
     body: rows,
     theme: "plain",
     styles: { fontSize: 10 },
@@ -81,15 +117,21 @@ export function downloadSalePdf(sale: Sale) {
 
   doc.setFontSize(8);
   doc.setTextColor(120);
-  doc.text(`Served by ${sale.createdByName || "—"} · Thank you for shopping with us`, 14, 285);
+  doc.text(shop.billFooter || "Thank you for shopping with us.", 105, 280, { align: "center" });
+  doc.text(`Served by ${sale.createdByName || "—"}`, 105, 285, { align: "center" });
 
   doc.save(`${sale.billNo}.pdf`);
 }
 
 /** Downloads a vendor statement with the running balance. */
-export function downloadVendorLedgerPdf(vendor: Vendor, entries: LedgerEntry[], balance: number) {
+export function downloadVendorLedgerPdf(
+  vendor: Vendor,
+  entries: LedgerEntry[],
+  balance: number,
+  shop: ShopSettings,
+) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
-  const startY = header(doc, `Vendor statement — ${vendor.name}`, vendor.phone || undefined);
+  const startY = header(doc, shop, `Vendor statement — ${vendor.name}`, vendor.phone || undefined);
 
   autoTable(doc, {
     startY: startY + 4,
@@ -113,17 +155,16 @@ export function downloadVendorLedgerPdf(vendor: Vendor, entries: LedgerEntry[], 
 
   doc.setFontSize(11);
   doc.setFont("helvetica", "bold");
-  // @ts-expect-error autoTable attaches lastAutoTable to the doc at runtime
-  doc.text(`Closing balance: ${money(balance)}`, 14, (doc.lastAutoTable?.finalY ?? startY) + 10);
+  doc.text(`Closing balance: ${money(balance)}`, 14, lastTableY(doc, startY) + 10);
 
   doc.save(`${vendor.name.replace(/\s+/g, "-").toLowerCase()}-statement.pdf`);
 }
 
 /** Downloads the profit & loss style statement for a date range. */
-export function downloadStatementPdf(statement: Statement) {
+export function downloadStatementPdf(statement: Statement, shop: ShopSettings) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const range = `${formatDate(statement.from)} — ${formatDate(statement.to)}`;
-  const startY = header(doc, "Shop statement", range);
+  const startY = header(doc, shop, "Shop statement", range);
   const t = statement.totals;
 
   autoTable(doc, {
@@ -145,8 +186,7 @@ export function downloadStatementPdf(statement: Statement) {
     columnStyles: { 1: { halign: "right" } },
   });
 
-  // @ts-expect-error autoTable attaches lastAutoTable to the doc at runtime
-  let y: number = doc.lastAutoTable?.finalY ?? startY;
+  let y = lastTableY(doc, startY);
 
   if (statement.expensesByCategory.length) {
     autoTable(doc, {
@@ -157,8 +197,7 @@ export function downloadStatementPdf(statement: Statement) {
       headStyles: { fillColor: [38, 38, 38] },
       columnStyles: { 1: { halign: "right" } },
     });
-    // @ts-expect-error autoTable attaches lastAutoTable to the doc at runtime
-    y = doc.lastAutoTable?.finalY ?? y;
+    y = lastTableY(doc, y);
   }
 
   if (statement.topProducts.length) {
@@ -170,8 +209,7 @@ export function downloadStatementPdf(statement: Statement) {
       headStyles: { fillColor: [38, 38, 38] },
       columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } },
     });
-    // @ts-expect-error autoTable attaches lastAutoTable to the doc at runtime
-    y = doc.lastAutoTable?.finalY ?? y;
+    y = lastTableY(doc, y);
   }
 
   autoTable(doc, {

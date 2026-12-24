@@ -1,4 +1,4 @@
-import { SHOP } from "@/lib/shop";
+import { CURRENCY } from "@/lib/currency";
 
 /** Rounds to 2 decimals without float noise (0.1 + 0.2 -> 0.3). */
 export function round2(n: number) {
@@ -8,15 +8,15 @@ export function round2(n: number) {
 export function money(n: number | null | undefined, withSymbol = true) {
   const value = round2(Number(n ?? 0));
   const text = value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return withSymbol ? `${SHOP.currency} ${text}` : text;
+  return withSymbol ? `${CURRENCY} ${text}` : text;
 }
 
 /** Compact form for dashboard tiles: Rs 12.4k */
 export function moneyShort(n: number | null | undefined) {
   const value = Number(n ?? 0);
   const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${SHOP.currency} ${(value / 1_000_000).toFixed(2)}M`;
-  if (abs >= 1_000) return `${SHOP.currency} ${(value / 1_000).toFixed(1)}k`;
+  if (abs >= 1_000_000) return `${CURRENCY} ${(value / 1_000_000).toFixed(2)}M`;
+  if (abs >= 1_000) return `${CURRENCY} ${(value / 1_000).toFixed(1)}k`;
   return money(value);
 }
 

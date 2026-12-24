@@ -18,6 +18,7 @@ import { Expense } from "../src/models/Expense";
 import { VendorPayment } from "../src/models/VendorPayment";
 import { StockMovement } from "../src/models/StockMovement";
 import { Counter } from "../src/models/Counter";
+import { Settings } from "../src/models/Settings";
 import { round2 } from "../src/lib/format";
 
 const demo = process.argv.includes("--demo");
@@ -42,6 +43,23 @@ const SAMPLE_VENDORS = [
   { name: "City Dairy Supply", phone: "0321-7654321", address: "Milk Market", openingBalance: 0 },
   { name: "Shaheen Traders", phone: "0333-9876543", address: "Grain Market", openingBalance: 12500 },
 ];
+
+async function seedSettings() {
+  const existing = await Settings.findById("shop");
+  if (existing) {
+    console.log(`• shop "${existing.name}" already set up — left untouched`);
+    return;
+  }
+  const name = process.env.NEXT_PUBLIC_SHOP_NAME || "Retail Book";
+  await Settings.create({
+    _id: "shop",
+    name,
+    initials: "",
+    phone: process.env.NEXT_PUBLIC_SHOP_PHONE || "",
+    address: process.env.NEXT_PUBLIC_SHOP_ADDRESS || "",
+  });
+  console.log(`✓ shop created — "${name}" (change it in Shop settings)`);
+}
 
 async function seedAdmin() {
   const username = (process.env.SEED_ADMIN_USERNAME || "admin").toLowerCase();
@@ -194,6 +212,7 @@ function daysAgo(n: number) {
 
 async function main() {
   await connectDB();
+  await seedSettings();
   await seedAdmin();
   if (demo) await seedDemo();
   await mongoose.disconnect();

@@ -13,7 +13,7 @@ import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/state
 import { useFetch } from "@/hooks/use-fetch";
 import { formatDate, money } from "@/lib/format";
 import { downloadVendorLedgerPdf } from "@/lib/pdf";
-import { SHOP } from "@/lib/shop";
+import { ShopLogo, useShop } from "@/components/shop-provider";
 import { cn } from "@/lib/utils";
 import type { LedgerEntry, Vendor, VendorWithBalance } from "@/types";
 import { PaymentDialog } from "../payment-dialog";
@@ -25,6 +25,7 @@ type LedgerResponse = {
 };
 
 export function VendorLedgerScreen({ vendorId }: { vendorId: string }) {
+  const shop = useShop();
   const { data, loading, error, reload } = useFetch<LedgerResponse>(`/api/vendors/${vendorId}/ledger`);
   const [paying, setPaying] = useState(false);
 
@@ -69,7 +70,7 @@ export function VendorLedgerScreen({ vendorId }: { vendorId: string }) {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => downloadVendorLedgerPdf(vendor, entries, summary.balance)}
+              onClick={() => downloadVendorLedgerPdf(vendor, entries, summary.balance, shop)}
             >
               <Download className="size-4" /> PDF
             </Button>
@@ -92,7 +93,10 @@ export function VendorLedgerScreen({ vendorId }: { vendorId: string }) {
 
       {/* Print-only header so a printed statement identifies itself */}
       <div className="hidden print:mb-4 print:block">
-        <h1 className="text-lg font-bold">{SHOP.name}</h1>
+        <div className="flex items-center gap-2">
+          <ShopLogo shop={shop} size="sm" />
+          <h1 className="text-lg font-bold">{shop.name}</h1>
+        </div>
         <p className="text-sm">Vendor statement — {vendor.name}</p>
       </div>
 

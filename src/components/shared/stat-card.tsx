@@ -22,14 +22,18 @@ export function StatCard({
   }[tone];
 
   return (
-    <Card className="gap-0 py-4">
-      <CardContent className="px-4">
+    <Card className="min-w-0 gap-0 py-4">
+      <CardContent className="min-w-0 px-4">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{label}</p>
+          <p className="text-muted-foreground truncate text-xs font-medium tracking-wide uppercase">
+            {label}
+          </p>
           {Icon ? <Icon className="text-muted-foreground size-4 shrink-0" /> : null}
         </div>
-        <p className={cn("mt-2 text-xl font-semibold tabular-nums sm:text-2xl", toneClass)}>{value}</p>
-        {hint ? <p className="text-muted-foreground mt-1 text-xs">{hint}</p> : null}
+        <p className={cn("mt-2 truncate text-xl font-semibold tabular-nums sm:text-2xl", toneClass)}>
+          {value}
+        </p>
+        {hint ? <p className="text-muted-foreground mt-1 truncate text-xs">{hint}</p> : null}
       </CardContent>
     </Card>
   );
