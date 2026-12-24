@@ -1,36 +1,134 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Retail Book
 
-## Getting Started
+A point-of-sale and bookkeeping app for a single retail shop. Billing, inventory,
+vendor credit ledger, daily expenses and a profit dashboard — built to be used
+from the counter on a phone as comfortably as from a laptop.
 
-First, run the development server:
+Built with Next.js (App Router), MongoDB/Mongoose, Tailwind CSS and shadcn/ui.
+
+## What it does
+
+**Billing (POS)** — search or tap products, adjust quantity and rate, apply a
+discount, pick a payment method, and save. Bills print from the browser (A4 or
+thermal) or download as PDF. Admins can edit or delete a bill; stock is corrected
+automatically when they do.
+
+**Inventory** — products with cost price, sale price, unit, category and a
+low-stock alert level. Stock is adjusted automatically by sales and purchases,
+and can be corrected by hand (damage, recounts) with the reason recorded. Every
+change is kept as a stock movement.
+
+**Vendors & credit ledger** — suppliers with an opening balance. Purchases on
+credit increase what you owe; payments reduce it. Each vendor has a running-balance
+statement you can print or export.
+
+**Purchases** — record stock as it arrives, how much was paid on the spot, and
+what went on credit. Receiving goods updates stock and the product's cost price.
+
+**Expenses & day close** — log shop expenses as they happen or at closing time.
+The day-close screen shows the full day statement (sales, cost of goods, gross
+profit, expenses, net profit), compares expected cash against what you counted,
+and locks the numbers in. A closed day can be reopened for late entries.
+
+**Dashboard & reports** — today's sales, profit, expenses and cash in the
+counter; sales/profit and expense charts; best sellers; vendor balances; low
+stock. Reports produce a profit-and-loss statement for any date range, printable
+or as PDF.
+
+**Two roles** — `admin` sees everything. `employee` can only record inventory,
+make sales and print bills; the rest is blocked in both the UI and the API.
+
+## Getting started
+
+Requirements: Node 20+ and a local MongoDB.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/Umair-Butt980/retail-book.git
+cd retail-book
+npm install
+
+cp .env.example .env.local
+# then set JWT_SECRET to a long random string:
+#   openssl rand -base64 32
+
+npm run seed          # creates the first admin login
+npm run dev           # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+To explore with sample products, vendors and two weeks of bills:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run seed -- --demo
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Seeding prints the credentials it created. By default that is `admin / admin123`
+(and `staff / staff123` with `--demo`) — change the password from the Staff
+screen before using this for real.
 
-## Learn More
+### Starting MongoDB locally
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+brew services start mongodb-community   # macOS
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The app connects to `mongodb://127.0.0.1:27017/retail-book` unless `MONGODB_URI`
+says otherwise, so an Atlas connection string works too.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Configuration
 
-## Deploy on Vercel
+| Variable | Purpose |
+| --- | --- |
+| `MONGODB_URI` | Database connection string |
+| `JWT_SECRET` | Signs the auth cookie — required |
+| `SEED_ADMIN_*` | Name, username and password for the seeded admin |
+| `NEXT_PUBLIC_SHOP_NAME` | Shown in the header and on bills |
+| `NEXT_PUBLIC_SHOP_PHONE` / `_ADDRESS` | Printed on bills |
+| `NEXT_PUBLIC_CURRENCY` | Currency symbol, e.g. `Rs` |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Scripts
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` / `npm start` | Production build and serve |
+| `npm run seed` | Create the admin login (`-- --demo` adds sample data) |
+| `npm run typecheck` | TypeScript, no emit |
+| `npm run lint` | ESLint |
+
+## How it is put together
+
+```
+src/
+  app/
+    (app)/          screens behind the login — dashboard, pos, inventory,
+                    sales, vendors, purchases, expenses, day-close, reports, users
+    api/            route handlers, one folder per resource
+    login/          sign-in screen
+  components/
+    layout/         app shell and navigation
+    shared/         page header, stat card, confirm dialog, product picker
+    ui/             shadcn/ui primitives
+  lib/              db connection, auth, api helpers, analytics, PDF, formatting
+  models/           Mongoose schemas
+  proxy.ts          route guard (session + role) at the edge
+```
+
+A few decisions worth knowing:
+
+- **Money and profit.** Each sale line freezes the cost price at the moment of
+  sale, so historical profit never shifts when a product is repriced. Profit is
+  `(sale value − cost) − discount`; net profit subtracts shop expenses.
+- **Balances are derived, not stored.** Vendor balances and daily totals are
+  computed from purchases, payments, sales and expenses. Correcting an entry can
+  never leave a stale balance behind.
+- **Stock is never silently wrong.** Sales can't oversell, and editing or
+  deleting a bill or purchase reverses the old quantities before applying the
+  new ones. Every movement is logged with its reason.
+- **Deletes protect history.** Products and vendors that already appear in bills
+  or the ledger are archived rather than removed.
+- **Days are local calendar days**, keyed as `YYYY-MM-DD`, so a single-store
+  timezone never drifts.
+
+## Licence
+
+MIT
