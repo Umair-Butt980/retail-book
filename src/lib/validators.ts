@@ -1,0 +1,111 @@
+import { z } from "zod";
+
+const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid id");
+const money = z.coerce.number().min(0).finite();
+const dateish = z.coerce.date();
+
+export const loginSchema = z.object({
+  username: z.string().trim().min(1, "Username is required").toLowerCase(),
+  password: z.string().min(1, "Password is required"),
+});
+
+export const userCreateSchema = z.object({
+  name: z.string().trim().min(2, "Name is too short"),
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3, "Username must be at least 3 characters")
+    .regex(/^[a-z0-9._-]+$/, "Use letters, numbers, dot, dash or underscore only"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+  role: z.enum(["admin", "employee"]).default("employee"),
+  active: z.boolean().default(true),
+});
+
+export const userUpdateSchema = z.object({
+  name: z.string().trim().min(2).optional(),
+  password: z.string().min(6, "Password must be at least 6 characters").optional(),
+  role: z.enum(["admin", "employee"]).optional(),
+  active: z.boolean().optional(),
+});
+
+export const productSchema = z.object({
+  name: z.string().trim().min(1, "Product name is required"),
+  sku: z.string().trim().toUpperCase().default(""),
+  category: z.string().trim().default("General"),
+  unit: z.string().trim().default("pcs"),
+  costPrice: money.default(0),
+  salePrice: money.default(0),
+  stock: z.coerce.number().finite().default(0),
+  lowStockAt: money.default(5),
+  active: z.boolean().default(true),
+});
+
+export const productUpdateSchema = productSchema.partial();
+
+export const stockAdjustSchema = z.object({
+  change: z.coerce.number().finite().refine((n) => n !== 0, "Change cannot be zero"),
+  note: z.string().trim().default(""),
+});
+
+export const vendorSchema = z.object({
+  name: z.string().trim().min(1, "Vendor name is required"),
+  phone: z.string().trim().default(""),
+  address: z.string().trim().default(""),
+  openingBalance: money.default(0),
+  note: z.string().trim().default(""),
+  active: z.boolean().default(true),
+});
+
+export const vendorUpdateSchema = vendorSchema.partial();
+
+const lineItem = z.object({
+  product: objectId,
+  qty: z.coerce.number().positive("Quantity must be greater than zero"),
+  price: money.optional(),
+  costPrice: money.optional(),
+});
+
+export const saleSchema = z.object({
+  items: z.array(lineItem).min(1, "Add at least one item to the bill"),
+  discount: money.default(0),
+  paymentMethod: z.enum(["cash", "card", "bank", "credit"]).default("cash"),
+  customerName: z.string().trim().default(""),
+  customerPhone: z.string().trim().default(""),
+  note: z.string().trim().default(""),
+  date: dateish.optional(),
+});
+
+export const purchaseSchema = z.object({
+  vendor: objectId,
+  invoiceNo: z.string().trim().default(""),
+  date: dateish.optional(),
+  items: z.array(lineItem).min(1, "Add at least one item to the purchase"),
+  paidAmount: money.default(0),
+  note: z.string().trim().default(""),
+});
+
+export const vendorPaymentSchema = z.object({
+  vendor: objectId,
+  date: dateish.optional(),
+  amount: z.coerce.number().positive("Amount must be greater than zero"),
+  method: z.enum(["cash", "bank", "cheque", "other"]).default("cash"),
+  reference: z.string().trim().default(""),
+  note: z.string().trim().default(""),
+});
+
+export const expenseSchema = z.object({
+  date: dateish.optional(),
+  category: z.string().trim().min(1, "Category is required"),
+  amount: z.coerce.number().positive("Amount must be greater than zero"),
+  note: z.string().trim().default(""),
+});
+
+export const expenseUpdateSchema = expenseSchema.partial();
+
+export const dayCloseSchema = z.object({
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Day must look like YYYY-MM-DD").optional(),
+  openingCash: money.default(0),
+  countedCash: money.default(0),
+  note: z.string().trim().default(""),
+});

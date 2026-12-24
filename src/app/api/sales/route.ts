@@ -1,0 +1,76 @@
+import { route, ok, parseBody } from "@/lib/api";
+import { saleSchema } from "@/lib/validators";
+import { Sale } from "@/models/Sale";
+import { nextBillNo } from "@/models/Counter";
+import { applyStockChanges, buildSaleLines, saleTotals } from "@/lib/inventory";
+import { dateRange, pageLimit, searchRegex } from "@/lib/query";
+import { round2 } from "@/lib/format";
+
+export const GET = route(async ({ req, user }) => {
+  const url = new URL(req.url);
+  const search = url.searchParams.get("search")?.trim();
+  const mine = url.searchParams.get("mine") === "1";
+  const limit = pageLimit(url.searchParams.get("limit"));
+
+  const range = dateRange(url.searchParams.get("from"), url.searchParams.get("to"));
+  const rx = search ? searchRegex(search) : null;
+  // Employees only ever need their own counter's bills.
+  const ownOnly = mine || user.role !== "admin";
+
+  const sales = await Sale.find({
+    ...(range ? { date: range } : {}),
+    ...(ownOnly ? { createdBy: user.id } : {}),
+    ...(rx
+      ? { $or: [{ billNo: rx }, { customerName: rx }, { customerPhone: rx }, { "items.name": rx }] }
+      : {}),
+  })
+    .sort({ date: -1, _id: -1 })
+    .limit(limit)
+    .lean();
+  const totals = sales.reduce(
+    (acc, s) => ({
+      count: acc.count + 1,
+      total: round2(acc.total + s.total),
+      profit: round2(acc.profit + s.profit),
+      discount: round2(acc.discount + s.discount),
+    }),
+    { count: 0, total: 0, profit: 0, discount: 0 },
+  );
+
+  return ok({ sales, totals });
+});
+
+export const POST = route(async ({ req, user }) => {
+  const data = await parseBody(req, saleSchema);
+  const items = await buildSaleLines(data.items);
+  const { subTotal, total, profit } = saleTotals(items, data.discount);
+
+  const sale = await Sale.create({
+    billNo: await nextBillNo(),
+    date: data.date ?? new Date(),
+    items,
+    subTotal,
+    discount: data.discount,
+    total,
+    profit,
+    paymentMethod: data.paymentMethod,
+    customerName: data.customerName,
+    customerPhone: data.customerPhone,
+    note: data.note,
+    createdBy: user.id,
+    createdByName: user.name,
+  });
+
+  try {
+    await applyStockChanges(
+      items.map((i) => ({ product: i.product, change: -i.qty })),
+      { reason: "sale", refModel: "Sale", refId: sale._id, note: sale.billNo, user, date: sale.date },
+    );
+  } catch (err) {
+    // Stock could not be taken out (oversold) — don't leave a dangling bill.
+    await sale.deleteOne();
+    throw err;
+  }
+
+  return ok({ sale }, 201);
+});

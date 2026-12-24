@@ -1,0 +1,39 @@
+import { Schema, model, models, type InferSchemaType, type Model } from "mongoose";
+
+const SaleItemSchema = new Schema(
+  {
+    product: { type: Schema.Types.ObjectId, ref: "Product", required: true },
+    name: { type: String, required: true },
+    unit: { type: String, default: "pcs" },
+    qty: { type: Number, required: true, min: 0.001 },
+    price: { type: Number, required: true, min: 0 },
+    /** Cost at the time of sale — frozen so profit history never shifts. */
+    costPrice: { type: Number, required: true, min: 0, default: 0 },
+    amount: { type: Number, required: true, min: 0 },
+  },
+  { _id: false },
+);
+
+const SaleSchema = new Schema(
+  {
+    billNo: { type: String, required: true, unique: true },
+    date: { type: Date, required: true, default: Date.now, index: true },
+    items: { type: [SaleItemSchema], required: true },
+    subTotal: { type: Number, required: true, min: 0 },
+    discount: { type: Number, default: 0, min: 0 },
+    total: { type: Number, required: true, min: 0 },
+    /** (sale price - cost price) across items, minus the discount. */
+    profit: { type: Number, required: true, default: 0 },
+    paymentMethod: { type: String, enum: ["cash", "card", "bank", "credit"], default: "cash" },
+    customerName: { type: String, trim: true, default: "" },
+    customerPhone: { type: String, trim: true, default: "" },
+    note: { type: String, trim: true, default: "" },
+    createdBy: { type: Schema.Types.ObjectId, ref: "User" },
+    createdByName: { type: String, default: "" },
+  },
+  { timestamps: true },
+);
+
+export type SaleDoc = InferSchemaType<typeof SaleSchema>;
+
+export const Sale = (models.Sale as Model<SaleDoc>) || model<SaleDoc>("Sale", SaleSchema);
