@@ -6,6 +6,10 @@ import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
 
+// The shop name and logo come from the database, so this page must render per
+// request — prerendering would freeze whatever was set at build time.
+export const dynamic = "force-dynamic";
+
 export default async function LoginPage() {
   const shop = await getShopSettings();
 
