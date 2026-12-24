@@ -49,3 +49,5 @@ export const DELETE = route<Ctx>(
   },
   { roles: ["admin"] },
 );
+
+export const dynamic = "force-dynamic";

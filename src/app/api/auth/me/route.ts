@@ -5,3 +5,5 @@ export async function GET() {
   const user = await getSession();
   return ok({ user });
 }
+
+export const dynamic = "force-dynamic";

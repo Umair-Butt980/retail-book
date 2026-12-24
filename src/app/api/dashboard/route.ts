@@ -79,3 +79,5 @@ export const GET = route(
   },
   { roles: ["admin"] },
 );
+
+export const dynamic = "force-dynamic";

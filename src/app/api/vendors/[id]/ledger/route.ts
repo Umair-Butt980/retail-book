@@ -108,3 +108,5 @@ export const GET = route<Ctx>(
   },
   { roles: ["admin"] },
 );
+
+export const dynamic = "force-dynamic";

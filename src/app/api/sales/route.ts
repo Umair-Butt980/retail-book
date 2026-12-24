@@ -74,3 +74,5 @@ export const POST = route(async ({ req, user }) => {
 
   return ok({ sale }, 201);
 });
+
+export const dynamic = "force-dynamic";

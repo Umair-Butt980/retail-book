@@ -128,3 +128,19 @@
     @apply font-sans;
   }
 }
+/* Receipts and statements print without the app chrome. */
+@media print {
+  html,
+  body {
+    background: #fff;
+    color: #000;
+  }
+
+  @page {
+    margin: 12mm;
+  }
+
+  .print-break-before {
+    break-before: page;
+  }
+}

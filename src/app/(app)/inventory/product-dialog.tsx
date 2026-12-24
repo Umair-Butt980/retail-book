@@ -1,0 +1,209 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { api, errorMessage } from "@/lib/client";
+import type { Product } from "@/types";
+
+type FormState = {
+  name: string;
+  sku: string;
+  category: string;
+  unit: string;
+  costPrice: string;
+  salePrice: string;
+  stock: string;
+  lowStockAt: string;
+  active: boolean;
+};
+
+const BLANK: FormState = {
+  name: "",
+  sku: "",
+  category: "General",
+  unit: "pcs",
+  costPrice: "",
+  salePrice: "",
+  stock: "0",
+  lowStockAt: "5",
+  active: true,
+};
+
+function toForm(product: Product): FormState {
+  return {
+    name: product.name,
+    sku: product.sku,
+    category: product.category,
+    unit: product.unit,
+    costPrice: String(product.costPrice),
+    salePrice: String(product.salePrice),
+    stock: String(product.stock),
+    lowStockAt: String(product.lowStockAt),
+    active: product.active,
+  };
+}
+
+export function ProductDialog({
+  open,
+  onOpenChange,
+  product,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  product: Product | null;
+  onSaved: () => void;
+}) {
+  // The parent remounts this dialog on open (via `key`), so the initial state
+  // is always the product being edited — no syncing effect needed.
+  const [form, setForm] = useState<FormState>(() => (product ? toForm(product) : BLANK));
+  const [busy, setBusy] = useState(false);
+
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+    setForm((f) => ({ ...f, [key]: value }));
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const payload = {
+        name: form.name,
+        sku: form.sku,
+        category: form.category || "General",
+        unit: form.unit || "pcs",
+        costPrice: Number(form.costPrice) || 0,
+        salePrice: Number(form.salePrice) || 0,
+        stock: Number(form.stock) || 0,
+        lowStockAt: Number(form.lowStockAt) || 0,
+        active: form.active,
+      };
+
+      if (product) {
+        await api(`/api/products/${product._id}`, { method: "PATCH", json: payload });
+        toast.success("Product updated");
+      } else {
+        await api("/api/products", { json: payload });
+        toast.success("Product added");
+      }
+      onSaved();
+      onOpenChange(false);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{product ? "Edit product" : "Add product"}</DialogTitle>
+          <DialogDescription>
+            {product
+              ? "Changing the stock here is recorded as a stock adjustment."
+              : "New products start with the opening stock you enter."}
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="name">Product name</Label>
+            <Input id="name" required value={form.name} onChange={(e) => set("name", e.target.value)} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="sku">Code / SKU</Label>
+              <Input
+                id="sku"
+                placeholder="Optional"
+                value={form.sku}
+                onChange={(e) => set("sku", e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="category">Category</Label>
+              <Input id="category" value={form.category} onChange={(e) => set("category", e.target.value)} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="costPrice">Cost price</Label>
+              <Input
+                id="costPrice"
+                inputMode="decimal"
+                value={form.costPrice}
+                onChange={(e) => set("costPrice", e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="salePrice">Sale price</Label>
+              <Input
+                id="salePrice"
+                inputMode="decimal"
+                value={form.salePrice}
+                onChange={(e) => set("salePrice", e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="unit">Unit</Label>
+              <Input id="unit" value={form.unit} onChange={(e) => set("unit", e.target.value)} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="stock">Stock in hand</Label>
+              <Input
+                id="stock"
+                inputMode="decimal"
+                value={form.stock}
+                onChange={(e) => set("stock", e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="lowStockAt">Low stock alert at</Label>
+              <Input
+                id="lowStockAt"
+                inputMode="decimal"
+                value={form.lowStockAt}
+                onChange={(e) => set("lowStockAt", e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between rounded-lg border px-3 py-2">
+            <div>
+              <Label htmlFor="active">Available for sale</Label>
+              <p className="text-muted-foreground text-xs">Hidden from the bill screen when off.</p>
+            </div>
+            <Switch id="active" checked={form.active} onCheckedChange={(v) => set("active", v)} />
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? "Saving…" : product ? "Save changes" : "Add product"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

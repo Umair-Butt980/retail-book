@@ -74,3 +74,5 @@ export const DELETE = route(
   },
   { roles: ["admin"] },
 );
+
+export const dynamic = "force-dynamic";

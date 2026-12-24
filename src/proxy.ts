@@ -4,7 +4,7 @@ import { TOKEN_COOKIE, verifyToken } from "@/lib/auth";
 /** Pages only the owner/admin may open. Employees get bounced to the POS. */
 const ADMIN_ONLY = ["/dashboard", "/vendors", "/purchases", "/expenses", "/day-close", "/users", "/reports"];
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const token = req.cookies.get(TOKEN_COOKIE)?.value;
   const user = token ? await verifyToken(token) : null;
