@@ -103,6 +103,26 @@ export const expenseSchema = z.object({
 
 export const expenseUpdateSchema = expenseSchema.partial();
 
+export const customerSchema = z.object({
+  name: z.string().trim().min(1, "Customer name is required"),
+  phone: z.string().trim().default(""),
+  address: z.string().trim().default(""),
+  openingBalance: money.default(0),
+  note: z.string().trim().default(""),
+  active: z.boolean().default(true),
+});
+
+export const customerUpdateSchema = customerSchema.partial();
+
+export const customerPaymentSchema = z.object({
+  customer: objectId,
+  date: dateish.optional(),
+  amount: z.coerce.number().positive("Amount must be greater than zero"),
+  method: z.enum(["cash", "card", "bank", "other"]).default("cash"),
+  reference: z.string().trim().default(""),
+  note: z.string().trim().default(""),
+});
+
 export const settingsSchema = z.object({
   name: z.string().trim().min(1, "Shop name is required").max(60, "Shop name is too long"),
   initials: z

@@ -4,6 +4,7 @@ import { TOKEN_COOKIE, verifyToken } from "@/lib/auth";
 /** Pages only the owner/admin may open. Employees get bounced to the POS. */
 const ADMIN_ONLY = [
   "/dashboard",
+  "/customers",
   "/vendors",
   "/purchases",
   "/expenses",

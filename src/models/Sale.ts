@@ -25,6 +25,8 @@ const SaleSchema = new Schema(
     /** (sale price - cost price) across items, minus the discount. */
     profit: { type: Number, required: true, default: 0 },
     paymentMethod: { type: String, enum: ["cash", "card", "bank", "credit"], default: "cash" },
+    /** Set whenever the bill carries a name or phone; walk-in sales leave it null. */
+    customer: { type: Schema.Types.ObjectId, ref: "Customer", default: null, index: true },
     customerName: { type: String, trim: true, default: "" },
     customerPhone: { type: String, trim: true, default: "" },
     note: { type: String, trim: true, default: "" },

@@ -1,6 +1,7 @@
 import { route, ok, parseBody, notFound, HttpError } from "@/lib/api";
 import { saleSchema } from "@/lib/validators";
 import { Sale } from "@/models/Sale";
+import { findOrCreateCustomer } from "@/models/Customer";
 import { applyStockChanges, buildSaleLines, saleTotals } from "@/lib/inventory";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -39,7 +40,10 @@ export const PATCH = route<Ctx>(
         { reason: "sale", refModel: "Sale", refId: sale._id, note: `Edited ${sale.billNo}`, user },
       );
 
+      const customer = await findOrCreateCustomer(data.customerName, data.customerPhone);
+
       sale.set({
+        customer: customer?._id ?? null,
         items,
         subTotal,
         discount: data.discount,

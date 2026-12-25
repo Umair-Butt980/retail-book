@@ -77,6 +77,51 @@ export type VendorWithBalance = Vendor & {
   goods: VendorGoodsFlow;
 };
 
+export type Customer = {
+  _id: string;
+  name: string;
+  phone: string;
+  address: string;
+  openingBalance: number;
+  note: string;
+  active: boolean;
+  createdAt: string;
+};
+
+export type CustomerTotals = {
+  bills: number;
+  totalBilled: number;
+  creditBilled: number;
+  paidUpfront: number;
+  received: number;
+  balance: number;
+  lastPurchase: string | null;
+};
+
+export type CustomerWithTotals = Customer & CustomerTotals;
+
+export type CustomerPayment = {
+  _id: string;
+  customer: string;
+  customerName: string;
+  date: string;
+  amount: number;
+  method: "cash" | "card" | "bank" | "other";
+  reference: string;
+  note: string;
+  createdByName: string;
+};
+
+/** A customer's bill, trimmed to what the statement shows. */
+export type CustomerBill = {
+  _id: string;
+  billNo: string;
+  date: string;
+  total: number;
+  paymentMethod: "cash" | "card" | "bank" | "credit";
+  itemCount: number;
+};
+
 export type SaleItem = {
   product: string;
   name: string;
@@ -90,6 +135,7 @@ export type SaleItem = {
 export type Sale = {
   _id: string;
   billNo: string;
+  customer?: string | null;
   date: string;
   items: SaleItem[];
   subTotal: number;

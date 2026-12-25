@@ -2,6 +2,7 @@ import { route, ok, parseBody } from "@/lib/api";
 import { saleSchema } from "@/lib/validators";
 import { Sale } from "@/models/Sale";
 import { nextBillNo } from "@/models/Counter";
+import { findOrCreateCustomer } from "@/models/Customer";
 import { applyStockChanges, buildSaleLines, saleTotals } from "@/lib/inventory";
 import { dateRange, pageLimit, searchRegex } from "@/lib/query";
 import { round2 } from "@/lib/format";
@@ -45,6 +46,9 @@ export const POST = route(async ({ req, user }) => {
   const items = await buildSaleLines(data.items);
   const { subTotal, total, profit } = saleTotals(items, data.discount);
 
+  // A named bill belongs to a customer record, so credit can be tracked.
+  const customer = await findOrCreateCustomer(data.customerName, data.customerPhone);
+
   const sale = await Sale.create({
     billNo: await nextBillNo(),
     date: data.date ?? new Date(),
@@ -54,6 +58,7 @@ export const POST = route(async ({ req, user }) => {
     total,
     profit,
     paymentMethod: data.paymentMethod,
+    customer: customer?._id ?? null,
     customerName: data.customerName,
     customerPhone: data.customerPhone,
     note: data.note,
