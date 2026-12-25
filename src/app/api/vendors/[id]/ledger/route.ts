@@ -97,7 +97,7 @@ export const GET = route<Ctx>(
       return { ...row, balance };
     });
 
-    const goods = (await vendorGoodsFlow([id])).get(id)!;
+    const goods = (await vendorGoodsFlow([id], hasDateFilter ? dateFilter : undefined)).get(id)!;
 
     const summary = {
       purchased: round2(purchases.reduce((s, p) => s + p.total, 0)),

@@ -49,35 +49,76 @@ export async function vendorTotals(openingById: Map<string, number>): Promise<Ma
 }
 
 export type VendorGoodsFlow = {
-  /** Cost value of everything bought from this vendor. */
+  /** Cost value bought from this vendor — within the date range when one is set. */
   purchased: number;
-  /** Cost value of that stock which has since been sold. */
+  /** Cost value bought from this vendor over all time. */
+  purchasedAllTime: number;
+  /** Cost value of their goods sold — within the date range when one is set. */
   sold: number;
-  /** Cost value still sitting on the shelf: purchased - sold. */
+  /** Cost value still on the shelf today, whatever range is being viewed. */
   remaining: number;
-  /** What those sold goods actually fetched at the till. */
+  /** What the sold goods fetched at the till, over the same range. */
   revenue: number;
   /** revenue - sold. */
   profit: number;
 };
 
+export type DateWindow = { $gte?: Date; $lte?: Date } | undefined;
+
+type ByVendorProduct = {
+  _id: { vendor: Types.ObjectId; product: Types.ObjectId };
+  qty: number;
+  amount: number;
+};
+type QtyByProduct = { _id: Types.ObjectId; qty: number };
+type SoldByProduct = { _id: Types.ObjectId; qty: number; amount: number };
+
+const EMPTY_FLOW: VendorGoodsFlow = {
+  purchased: 0,
+  purchasedAllTime: 0,
+  sold: 0,
+  remaining: 0,
+  revenue: 0,
+  profit: 0,
+};
+
+/** Totals sold per product, optionally limited to a date window. */
+function soldPerProduct(range: DateWindow) {
+  return Sale.aggregate<SoldByProduct>([
+    ...(range ? [{ $match: { date: range } }] : []),
+    { $unwind: "$items" },
+    {
+      $group: {
+        _id: "$items.product",
+        qty: { $sum: "$items.qty" },
+        amount: { $sum: "$items.amount" },
+      },
+    },
+  ]);
+}
+
 /**
- * How much of each vendor's goods has been sold, and how much is still in
- * stock — both at cost, so "purchased - sold = remaining" always holds.
+ * How much of each vendor's goods has been bought and sold, and how much is
+ * still in stock. Everything is valued at cost, so bought - sold = remaining
+ * holds when no date filter is applied.
  *
- * Sales record the product, not the vendor it came from, so quantities sold
- * are attributed to vendors in proportion to how much each supplied. Where a
- * product has a single supplier — the usual case in one shop — that is exact.
+ * With a date range, `purchased` and `sold` cover just that window while
+ * `remaining` stays the shelf value as it stands today — "of what I buy from
+ * this vendor, this is what moved in March, and this is what is left now".
+ *
+ * Sales record the product, not the vendor it came from, so sold quantities
+ * are attributed to vendors in proportion to how much each supplied over all
+ * time. Where a product has a single supplier — the usual case in one shop —
+ * that is exact.
  */
-export async function vendorGoodsFlow(vendorIds: string[]): Promise<Map<string, VendorGoodsFlow>> {
+export async function vendorGoodsFlow(
+  vendorIds: string[],
+  range?: DateWindow,
+): Promise<Map<string, VendorGoodsFlow>> {
   const ids = vendorIds.map((id) => new Types.ObjectId(id));
 
-  type ByVendorProduct = { _id: { vendor: Types.ObjectId; product: Types.ObjectId }; qty: number; amount: number };
-  type QtyByProduct = { _id: Types.ObjectId; qty: number };
-  type SoldByProduct = { _id: Types.ObjectId; qty: number; amount: number };
-
-  const [mine, allPurchases, sold] = await Promise.all([
-    // What these vendors supplied, per product.
+  const [mine, mineInRange, allPurchases, soldAllTime, soldInRange] = await Promise.all([
+    // What these vendors have supplied over all time, per product.
     Purchase.aggregate<ByVendorProduct>([
       { $match: { vendor: { $in: ids } } },
       { $unwind: "$items" },
@@ -89,60 +130,70 @@ export async function vendorGoodsFlow(vendorIds: string[]): Promise<Map<string, 
         },
       },
     ]),
+    // What they supplied inside the chosen window.
+    range
+      ? Purchase.aggregate<{ _id: Types.ObjectId; amount: number }>([
+          { $match: { vendor: { $in: ids }, date: range } },
+          { $group: { _id: "$vendor", amount: { $sum: "$total" } } },
+        ])
+      : Promise.resolve([]),
     // What every vendor supplied, so each one's share can be worked out.
     Purchase.aggregate<QtyByProduct>([
       { $unwind: "$items" },
       { $group: { _id: "$items.product", qty: { $sum: "$items.qty" } } },
     ]),
-    // What has been sold of each product, and what it fetched.
-    Sale.aggregate<SoldByProduct>([
-      { $unwind: "$items" },
-      {
-        $group: {
-          _id: "$items.product",
-          qty: { $sum: "$items.qty" },
-          amount: { $sum: "$items.amount" },
-        },
-      },
-    ]),
+    soldPerProduct(undefined),
+    range ? soldPerProduct(range) : Promise.resolve([]),
   ]);
 
-  const purchasedTotalQty = new Map(allPurchases.map((r) => [String(r._id), r.qty]));
-  const soldByProduct = new Map(sold.map((r) => [String(r._id), r]));
+  const supplierQty = new Map(allPurchases.map((r) => [String(r._id), r.qty]));
+  const soldEver = new Map(soldAllTime.map((r) => [String(r._id), r]));
+  const soldWindow = new Map((range ? soldInRange : soldAllTime).map((r) => [String(r._id), r]));
+  const purchasedWindow = new Map(mineInRange.map((r) => [String(r._id), r.amount]));
 
   const result = new Map<string, VendorGoodsFlow>();
-  for (const id of vendorIds) {
-    result.set(id, { purchased: 0, sold: 0, remaining: 0, revenue: 0, profit: 0 });
-  }
+  for (const id of vendorIds) result.set(id, { ...EMPTY_FLOW });
+
+  // Lifetime sold value per vendor, used only to work out what is left today.
+  const soldEverValue = new Map<string, number>();
 
   for (const row of mine) {
     const vendorId = String(row._id.vendor);
     const acc = result.get(vendorId);
     if (!acc || row.qty <= 0) continue;
 
-    acc.purchased += row.amount;
+    acc.purchasedAllTime += row.amount;
 
     const productId = String(row._id.product);
-    const soldRow = soldByProduct.get(productId);
-    if (!soldRow || soldRow.qty <= 0) continue;
-
-    const totalSupplied = purchasedTotalQty.get(productId) ?? row.qty;
+    const totalSupplied = supplierQty.get(productId) ?? row.qty;
     const share = totalSupplied > 0 ? row.qty / totalSupplied : 0;
-    // Never attribute more than this vendor actually supplied.
-    const attributedQty = Math.min(soldRow.qty * share, row.qty);
-    if (attributedQty <= 0) continue;
-
     const unitCost = row.amount / row.qty;
-    acc.sold += attributedQty * unitCost;
-    acc.revenue += (attributedQty / soldRow.qty) * soldRow.amount;
+
+    // Lifetime, for the "still on the shelf" figure.
+    const ever = soldEver.get(productId);
+    if (ever && ever.qty > 0) {
+      const qty = Math.min(ever.qty * share, row.qty);
+      soldEverValue.set(vendorId, (soldEverValue.get(vendorId) ?? 0) + qty * unitCost);
+    }
+
+    // The window being viewed.
+    const windowRow = soldWindow.get(productId);
+    if (windowRow && windowRow.qty > 0) {
+      const qty = Math.min(windowRow.qty * share, row.qty);
+      acc.sold += qty * unitCost;
+      acc.revenue += (qty / windowRow.qty) * windowRow.amount;
+    }
   }
 
-  for (const [, acc] of result) {
-    acc.purchased = round2(acc.purchased);
-    acc.sold = round2(Math.min(acc.sold, acc.purchased));
-    acc.remaining = round2(acc.purchased - acc.sold);
+  for (const [id, acc] of result) {
+    acc.purchasedAllTime = round2(acc.purchasedAllTime);
+    acc.purchased = round2(range ? (purchasedWindow.get(id) ?? 0) : acc.purchasedAllTime);
+    acc.sold = round2(acc.sold);
     acc.revenue = round2(acc.revenue);
     acc.profit = round2(acc.revenue - acc.sold);
+
+    const soldEverForVendor = Math.min(soldEverValue.get(id) ?? 0, acc.purchasedAllTime);
+    acc.remaining = round2(acc.purchasedAllTime - soldEverForVendor);
   }
 
   return result;

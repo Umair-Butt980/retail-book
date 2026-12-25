@@ -29,9 +29,15 @@ import { PageHeader, PageShell } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { ConfirmDialog } from "@/components/shared/confirm-button";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/states";
+import {
+  ALL_TIME,
+  DateRangeFilter,
+  dateRangeLabel,
+  type DateRange,
+} from "@/components/shared/date-range-filter";
 import { useDebounced, useFetch } from "@/hooks/use-fetch";
 import { api, qs } from "@/lib/client";
-import { money, round2 } from "@/lib/format";
+import { money } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { VendorWithBalance } from "@/types";
 import { VendorDialog } from "./vendor-dialog";
@@ -39,13 +45,21 @@ import { PaymentDialog } from "./payment-dialog";
 
 export function VendorsScreen() {
   const [search, setSearch] = useState("");
+  const [range, setRange] = useState<DateRange>(ALL_TIME);
   const debouncedSearch = useDebounced(search, 250);
+  const filtered = Boolean(range.from || range.to);
 
   const { data, loading, error, reload } = useFetch<{
     vendors: VendorWithBalance[];
-    totalPayable: number;
-    totalStockLeft: number;
-  }>(`/api/vendors${qs({ search: debouncedSearch, includeInactive: 1 })}`);
+    totals: { payable: number; purchased: number; sold: number; remaining: number; revenue: number };
+  }>(
+    `/api/vendors${qs({
+      search: debouncedSearch,
+      includeInactive: 1,
+      from: range.from,
+      to: range.to,
+    })}`,
+  );
 
   const [editing, setEditing] = useState<VendorWithBalance | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -55,8 +69,7 @@ export function VendorsScreen() {
   const vendors = data?.vendors ?? [];
   const refresh = () => void reload({ quiet: true });
 
-  const totalPurchased = round2(vendors.reduce((sum, v) => sum + v.goods.purchased, 0));
-  const totalSold = round2(vendors.reduce((sum, v) => sum + v.goods.sold, 0));
+  const totals = data?.totals;
 
   const rowActions = (vendor: VendorWithBalance) => (
     <DropdownMenu>
@@ -106,20 +119,36 @@ export function VendorsScreen() {
         }
       />
 
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <DateRangeFilter value={range} onChange={setRange} />
+        <p className="text-muted-foreground text-xs">
+          Bought and sold cover {filtered ? dateRangeLabel(range).toLowerCase() : "all time"}; stock left
+          is what is on the shelf now. All values at cost.
+        </p>
+      </div>
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard label="Vendors" value={String(vendors.filter((v) => v.active).length)} icon={Truck} />
-        <StatCard label="Goods purchased" value={money(totalPurchased)} />
-        <StatCard label="Of that, sold" value={money(totalSold)} tone="positive" />
+        <StatCard
+          label={filtered ? "Bought in period" : "Goods purchased"}
+          value={money(totals?.purchased ?? 0)}
+        />
+        <StatCard
+          label={filtered ? "Sold in period" : "Of that, sold"}
+          value={money(totals?.sold ?? 0)}
+          hint={filtered ? `Earned ${money(totals?.revenue ?? 0)}` : undefined}
+          tone="positive"
+        />
         <StatCard
           label="Stock still left"
-          value={money(data?.totalStockLeft ?? 0)}
-          hint="At cost price"
+          value={money(totals?.remaining ?? 0)}
+          hint="On the shelf now"
           icon={PackageOpen}
         />
         <StatCard
           label="Total payable"
-          value={money(data?.totalPayable ?? 0)}
-          tone={(data?.totalPayable ?? 0) > 0 ? "warning" : "positive"}
+          value={money(totals?.payable ?? 0)}
+          tone={(totals?.payable ?? 0) > 0 ? "warning" : "positive"}
         />
       </div>
 
@@ -147,8 +176,8 @@ export function VendorsScreen() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Vendor</TableHead>
-                    <TableHead className="text-right">Goods bought</TableHead>
-                    <TableHead className="text-right">Sold</TableHead>
+                    <TableHead className="text-right">{filtered ? "Bought in period" : "Goods bought"}</TableHead>
+                    <TableHead className="text-right">{filtered ? "Sold in period" : "Sold"}</TableHead>
                     <TableHead className="text-right">Stock left</TableHead>
                     <TableHead className="text-right">Paid</TableHead>
                     <TableHead className="text-right">Balance</TableHead>
@@ -157,9 +186,8 @@ export function VendorsScreen() {
                 </TableHeader>
                 <TableBody>
                   {vendors.map((vendor) => {
-                    const soldShare = vendor.goods.purchased
-                      ? Math.round((vendor.goods.sold / vendor.goods.purchased) * 100)
-                      : 0;
+                    const basis = filtered ? vendor.goods.purchasedAllTime : vendor.goods.purchased;
+                    const soldShare = basis ? Math.round((vendor.goods.sold / basis) * 100) : 0;
                     return (
                       <TableRow key={vendor._id} className={cn(!vendor.active && "opacity-60")}>
                         <TableCell>
@@ -177,6 +205,11 @@ export function VendorsScreen() {
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
                           {money(vendor.goods.purchased)}
+                          {filtered ? (
+                            <p className="text-muted-foreground text-xs">
+                              all time {money(vendor.goods.purchasedAllTime)}
+                            </p>
+                          ) : null}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
                           {money(vendor.goods.sold)}
@@ -223,7 +256,8 @@ export function VendorsScreen() {
                       {money(vendor.balance)} outstanding
                     </p>
                     <p className="text-muted-foreground text-xs tabular-nums">
-                      Sold {money(vendor.goods.sold)} of {money(vendor.goods.purchased)} ·{" "}
+                      Sold {money(vendor.goods.sold)}
+                      {filtered ? " in period" : ` of ${money(vendor.goods.purchased)}`} ·{" "}
                       {money(vendor.goods.remaining)} left
                     </p>
                   </div>

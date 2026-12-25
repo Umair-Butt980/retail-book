@@ -2,7 +2,7 @@ import { route, ok, parseBody } from "@/lib/api";
 import { vendorSchema } from "@/lib/validators";
 import { Vendor } from "@/models/Vendor";
 import { vendorGoodsFlow, vendorTotals } from "@/lib/vendors";
-import { searchRegex } from "@/lib/query";
+import { dateRange, searchRegex } from "@/lib/query";
 import { round2 } from "@/lib/format";
 
 export const GET = route(
@@ -11,6 +11,7 @@ export const GET = route(
     const search = url.searchParams.get("search")?.trim();
     const includeInactive = url.searchParams.get("includeInactive") === "1";
     const rx = search ? searchRegex(search) : null;
+    const range = dateRange(url.searchParams.get("from"), url.searchParams.get("to"));
 
     const vendors = await Vendor.find({
       ...(includeInactive ? {} : { active: true }),
@@ -20,20 +21,26 @@ export const GET = route(
       .lean();
 
     const ids = vendors.map((v) => String(v._id));
-    const [totals, goods] = await Promise.all([
+    const [balances, goods] = await Promise.all([
       vendorTotals(new Map(vendors.map((v) => [String(v._id), v.openingBalance]))),
-      vendorGoodsFlow(ids),
+      vendorGoodsFlow(ids, range),
     ]);
 
     const rows = vendors.map((v) => ({
       ...v,
-      ...totals.get(String(v._id))!,
+      ...balances.get(String(v._id))!,
       goods: goods.get(String(v._id))!,
     }));
-    const payable = round2(rows.reduce((sum, r) => sum + r.balance, 0));
-    const stockLeft = round2(rows.reduce((sum, r) => sum + r.goods.remaining, 0));
 
-    return ok({ vendors: rows, totalPayable: payable, totalStockLeft: stockLeft });
+    const totals = {
+      payable: round2(rows.reduce((sum, r) => sum + r.balance, 0)),
+      purchased: round2(rows.reduce((sum, r) => sum + r.goods.purchased, 0)),
+      sold: round2(rows.reduce((sum, r) => sum + r.goods.sold, 0)),
+      remaining: round2(rows.reduce((sum, r) => sum + r.goods.remaining, 0)),
+      revenue: round2(rows.reduce((sum, r) => sum + r.goods.revenue, 0)),
+    };
+
+    return ok({ vendors: rows, totals });
   },
   { roles: ["admin"] },
 );

@@ -56,13 +56,15 @@ export type Vendor = {
 };
 
 export type VendorGoodsFlow = {
-  /** Cost value of everything bought from this vendor. */
+  /** Cost value bought from this vendor — within the date range when one is set. */
   purchased: number;
-  /** Cost value of that stock which has since been sold. */
+  /** Cost value bought from this vendor over all time. */
+  purchasedAllTime: number;
+  /** Cost value of their goods sold — within the date range when one is set. */
   sold: number;
-  /** Cost value still on the shelf. */
+  /** Cost value still on the shelf today, whatever range is being viewed. */
   remaining: number;
-  /** What those sold goods fetched at the till. */
+  /** What the sold goods fetched at the till, over the same range. */
   revenue: number;
   profit: number;
 };

@@ -10,7 +10,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PageHeader, PageShell } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/states";
+import {
+  ALL_TIME,
+  DateRangeFilter,
+  dateRangeLabel,
+  type DateRange,
+} from "@/components/shared/date-range-filter";
 import { useFetch } from "@/hooks/use-fetch";
+import { qs } from "@/lib/client";
 import { formatDate, money } from "@/lib/format";
 import { downloadVendorLedgerPdf } from "@/lib/pdf";
 import { ShopLogo, useShop } from "@/components/shop-provider";
@@ -27,7 +34,11 @@ type LedgerResponse = {
 
 export function VendorLedgerScreen({ vendorId }: { vendorId: string }) {
   const shop = useShop();
-  const { data, loading, error, reload } = useFetch<LedgerResponse>(`/api/vendors/${vendorId}/ledger`);
+  const [range, setRange] = useState<DateRange>(ALL_TIME);
+  const filtered = Boolean(range.from || range.to);
+  const { data, loading, error, reload } = useFetch<LedgerResponse>(
+    `/api/vendors/${vendorId}/ledger${qs({ from: range.from, to: range.to })}`,
+  );
   const [paying, setPaying] = useState(false);
 
   if (loading && !data) {
@@ -82,8 +93,15 @@ export function VendorLedgerScreen({ vendorId }: { vendorId: string }) {
         }
       />
 
+      <div className="print:hidden">
+        <DateRangeFilter value={range} onChange={setRange} />
+      </div>
+
       <div className="grid grid-cols-3 gap-3">
-        <StatCard label="Goods purchased" value={money(summary.purchased)} />
+        <StatCard
+          label={filtered ? "Purchased in period" : "Goods purchased"}
+          value={money(summary.purchased)}
+        />
         <StatCard label="Total paid" value={money(summary.paid)} />
         <StatCard
           label="Balance owed"
@@ -97,14 +115,23 @@ export function VendorLedgerScreen({ vendorId }: { vendorId: string }) {
         <CardHeader>
           <CardTitle>Their goods</CardTitle>
           <CardDescription>
-            How much of what you bought from {vendor.name} has sold, and what is still on the shelf.
-            Values are at cost price.
+            {filtered
+              ? `Bought and sold during ${dateRangeLabel(range).toLowerCase()}. "Still in stock" is what is on the shelf right now. Values at cost price.`
+              : `How much of what you bought from ${vendor.name} has sold, and what is still on the shelf. Values at cost price.`}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label="Bought" value={money(goods.purchased)} />
-            <StatCard label="Sold" value={money(goods.sold)} tone="positive" />
+            <StatCard
+              label={filtered ? "Bought in period" : "Bought"}
+              value={money(goods.purchased)}
+              hint={filtered ? `All time ${money(goods.purchasedAllTime)}` : undefined}
+            />
+            <StatCard
+              label={filtered ? "Sold in period" : "Sold"}
+              value={money(goods.sold)}
+              tone="positive"
+            />
             <StatCard label="Still in stock" value={money(goods.remaining)} icon={PackageOpen} />
             <StatCard
               label="Earned on the sold goods"
@@ -114,17 +141,19 @@ export function VendorLedgerScreen({ vendorId }: { vendorId: string }) {
             />
           </div>
 
-          {goods.purchased > 0 ? (
+          {goods.purchasedAllTime > 0 ? (
             <div>
               <div className="bg-muted flex h-2.5 overflow-hidden rounded-full">
                 <div
                   className="bg-emerald-500"
-                  style={{ width: `${Math.min((goods.sold / goods.purchased) * 100, 100)}%` }}
+                  style={{
+                    width: `${Math.min(((goods.purchasedAllTime - goods.remaining) / goods.purchasedAllTime) * 100, 100)}%`,
+                  }}
                 />
               </div>
               <p className="text-muted-foreground mt-2 text-xs">
-                {money(goods.sold)} of {money(goods.purchased)} sold —{" "}
-                <strong className="text-foreground">{money(goods.remaining)} still to sell</strong>
+                {money(goods.purchasedAllTime - goods.remaining)} of {money(goods.purchasedAllTime)} sold
+                in total — <strong className="text-foreground">{money(goods.remaining)} still to sell</strong>
               </p>
             </div>
           ) : (
