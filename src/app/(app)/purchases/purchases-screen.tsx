@@ -44,7 +44,9 @@ export function PurchasesScreen() {
   }>(`/api/purchases${qs({ from, vendor: vendorFilter === "all" ? undefined : vendorFilter, limit: 300 })}`);
 
   const { data: vendorData } = useFetch<{ vendors: VendorWithBalance[] }>("/api/vendors");
-  const { data: productData } = useFetch<{ products: Product[] }>("/api/products?limit=500");
+  const { data: productData, reload: reloadProducts } = useFetch<{ products: Product[] }>(
+    "/api/products?limit=500",
+  );
 
   const [editing, setEditing] = useState<Purchase | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -230,6 +232,7 @@ export function PurchasesScreen() {
         vendors={vendors}
         products={products}
         onSaved={refresh}
+        onProductsChanged={() => void reloadProducts({ quiet: true })}
       />
 
       <ConfirmDialog

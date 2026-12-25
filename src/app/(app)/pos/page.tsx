@@ -20,7 +20,7 @@ async function loadBillForEdit(id: string): Promise<EditableBill | null> {
   if (!sale) return null;
 
   const products = await Product.find({ _id: { $in: sale.items.map((i) => i.product) } })
-    .select("stock minPrice maxPrice")
+    .select("stock minPrice")
     .lean();
   const byId = new Map(products.map((p) => [String(p._id), p]));
 
@@ -41,7 +41,6 @@ async function loadBillForEdit(id: string): Promise<EditableBill | null> {
         qty: item.qty,
         available: round2((product?.stock ?? 0) + item.qty),
         minPrice: product?.minPrice ?? 0,
-        maxPrice: product?.maxPrice ?? 0,
       };
     }),
   };
@@ -51,14 +50,16 @@ export default async function PosPage({ searchParams }: PageProps<"/pos">) {
   const { edit } = await searchParams;
   const editId = typeof edit === "string" ? edit : null;
 
-  if (!editId) return <PosScreen editBill={null} />;
-
   const user = await getSession();
+  const isAdmin = user?.role === "admin";
+
+  if (!editId) return <PosScreen editBill={null} isAdmin={isAdmin} />;
+
   // Only the owner may rewrite a bill that has already been issued.
-  if (user?.role !== "admin") redirect("/pos");
+  if (!isAdmin) redirect("/pos");
 
   const bill = await loadBillForEdit(editId);
   if (!bill) redirect("/sales");
 
-  return <PosScreen editBill={bill} />;
+  return <PosScreen editBill={bill} isAdmin={isAdmin} />;
 }

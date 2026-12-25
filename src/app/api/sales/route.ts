@@ -43,7 +43,12 @@ export const GET = route(async ({ req, user }) => {
 
 export const POST = route(async ({ req, user }) => {
   const data = await parseBody(req, saleSchema);
-  const items = await buildSaleLines(data.items);
+  // Only the owner sets prices; an employee's bill always uses the shelf price.
+  const requested =
+    user.role === "admin"
+      ? data.items
+      : data.items.map((item) => ({ product: item.product, qty: item.qty }));
+  const items = await buildSaleLines(requested);
   const { subTotal, total, profit } = saleTotals(items, data.discount);
 
   // A named bill belongs to a customer record, so credit can be tracked.

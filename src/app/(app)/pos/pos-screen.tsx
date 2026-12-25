@@ -24,9 +24,8 @@ type CartLine = {
   /** Ceiling for this line — shelf stock plus whatever this bill already took. */
   stock: number;
   qty: number;
-  /** Price guard rails from the product; 0 means no limit. */
+  /** Floor price from the product; 0 means no limit. */
   minPrice: number;
-  maxPrice: number;
 };
 
 export type EditableBill = {
@@ -44,11 +43,16 @@ export type EditableBill = {
     qty: number;
     available: number;
     minPrice: number;
-    maxPrice: number;
   }[];
 };
 
-export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
+export function PosScreen({
+  editBill,
+  isAdmin,
+}: {
+  editBill: EditableBill | null;
+  isAdmin: boolean;
+}) {
   const router = useRouter();
 
   // --- item picker -------------------------------------------------------
@@ -78,7 +82,6 @@ export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
       stock: item.available,
       qty: item.qty,
       minPrice: item.minPrice,
-      maxPrice: item.maxPrice,
     })),
   );
   const [discount, setDiscount] = useState(editBill?.discount ? String(editBill.discount) : "");
@@ -101,15 +104,9 @@ export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
    * The same rule the server enforces, applied as the rate is typed so the
    * counter hears about it before saving.
    */
-  function priceError(
-    product: { name: string; minPrice: number; maxPrice: number },
-    price: number,
-  ): string | null {
+  function priceError(product: { name: string; minPrice: number }, price: number): string | null {
     if (product.minPrice > 0 && price < product.minPrice) {
       return `${product.name} cannot be sold below ${money(product.minPrice)}`;
-    }
-    if (product.maxPrice > 0 && price > product.maxPrice) {
-      return `${product.name} cannot be sold above ${money(product.maxPrice)}`;
     }
     return null;
   }
@@ -189,7 +186,6 @@ export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
           stock: picked.stock,
           qty,
           minPrice: picked.minPrice,
-          maxPrice: picked.maxPrice,
         },
       ];
     });
@@ -375,6 +371,8 @@ export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
                 inputMode="decimal"
                 value={rateInput}
                 placeholder={picked ? String(picked.salePrice) : "—"}
+                readOnly={!isAdmin}
+                title={isAdmin ? undefined : "Only the owner can change a rate"}
                 onChange={(e) => setRateInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
@@ -382,7 +380,10 @@ export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
                     addToBill();
                   }
                 }}
-                className="h-11 text-right text-base tabular-nums"
+                className={cn(
+                  "h-11 text-right text-base tabular-nums",
+                  !isAdmin && "bg-muted text-muted-foreground cursor-not-allowed",
+                )}
               />
             </div>
 
@@ -447,28 +448,27 @@ export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
                       />
                     </td>
                     <td className="px-3 py-2">
-                      <Input
-                        inputMode="decimal"
-                        value={line.price}
-                        onChange={(e) =>
-                          updateLine(line.productId, { price: Math.max(Number(e.target.value) || 0, 0) })
-                        }
-                        onBlur={() => {
-                          const bad = priceError(line, line.price);
-                          if (!bad) return;
-                          toast.error(bad);
-                          updateLine(line.productId, {
-                            price:
-                              line.minPrice > 0 && line.price < line.minPrice
-                                ? line.minPrice
-                                : line.maxPrice,
-                          });
-                        }}
-                        className={cn(
-                          "h-9 text-right tabular-nums",
-                          priceError(line, line.price) && "border-red-500 text-red-600",
-                        )}
-                      />
+                      {isAdmin ? (
+                        <Input
+                          inputMode="decimal"
+                          value={line.price}
+                          onChange={(e) =>
+                            updateLine(line.productId, { price: Math.max(Number(e.target.value) || 0, 0) })
+                          }
+                          onBlur={() => {
+                            const bad = priceError(line, line.price);
+                            if (!bad) return;
+                            toast.error(bad);
+                            updateLine(line.productId, { price: line.minPrice });
+                          }}
+                          className={cn(
+                            "h-9 text-right tabular-nums",
+                            priceError(line, line.price) && "border-red-500 text-red-600",
+                          )}
+                        />
+                      ) : (
+                        <p className="py-2 text-right tabular-nums">{money(line.price)}</p>
+                      )}
                     </td>
                     <td className="px-3 py-2 text-right font-medium tabular-nums">
                       {money(line.price * line.qty)}
@@ -616,11 +616,9 @@ export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
             <Badge variant="secondary" className="w-full justify-center">
               {picked.name} selected — enter quantity
             </Badge>
-            {picked.minPrice > 0 || picked.maxPrice > 0 ? (
+            {picked.minPrice > 0 ? (
               <p className="text-muted-foreground text-center text-xs">
-                Allowed rate:{" "}
-                {picked.minPrice > 0 ? money(picked.minPrice) : "any"} —{" "}
-                {picked.maxPrice > 0 ? money(picked.maxPrice) : "any"}
+                Minimum rate {money(picked.minPrice)}
               </p>
             ) : null}
           </div>

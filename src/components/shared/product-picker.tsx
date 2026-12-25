@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -10,22 +10,28 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  CommandSeparator,
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { money } from "@/lib/format";
 import type { Product } from "@/types";
 
-/** Searchable product dropdown used by the purchase form. */
+/**
+ * Searchable product dropdown. When `onCreate` is given, the list ends with an
+ * "Add new product" row so stock can be created without leaving the form.
+ */
 export function ProductPicker({
   products,
   value,
   onSelect,
+  onCreate,
   placeholder = "Choose product",
 }: {
   products: Product[];
   value: string;
   onSelect: (product: Product) => void;
+  onCreate?: () => void;
   placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -50,7 +56,9 @@ export function ProductPicker({
         <Command>
           <CommandInput placeholder="Search products…" />
           <CommandList>
-            <CommandEmpty>No product found.</CommandEmpty>
+            <CommandEmpty>
+              <p className="text-muted-foreground px-2 py-3 text-sm">No product found.</p>
+            </CommandEmpty>
             <CommandGroup>
               {products.map((product) => (
                 <CommandItem
@@ -69,6 +77,25 @@ export function ProductPicker({
                 </CommandItem>
               ))}
             </CommandGroup>
+
+            {onCreate ? (
+              <>
+                <CommandSeparator />
+                <CommandGroup>
+                  <CommandItem
+                    // Keeps this row visible whatever has been typed.
+                    value="__create__ add new product"
+                    onSelect={() => {
+                      setOpen(false);
+                      onCreate();
+                    }}
+                  >
+                    <Plus className="size-4" />
+                    <span className="font-medium">Add new product</span>
+                  </CommandItem>
+                </CommandGroup>
+              </>
+            ) : null}
           </CommandList>
         </Command>
       </PopoverContent>

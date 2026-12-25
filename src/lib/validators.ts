@@ -37,24 +37,14 @@ const productFields = z.object({
   costPrice: money.default(0),
   salePrice: money.default(0),
   minPrice: money.default(0),
-  maxPrice: money.default(0),
   stock: z.coerce.number().min(0, "Stock cannot be negative").finite().default(0),
   lowStockAt: money.default(5),
   active: z.boolean().default(true),
 });
 
-/** A zero on either bound means "no limit", so only check when both are set. */
-const priceBoundsOk = (p: { minPrice?: number; maxPrice?: number }) =>
-  !p.minPrice || !p.maxPrice || p.minPrice <= p.maxPrice;
+export const productSchema = productFields;
 
-const BOUNDS_MESSAGE = {
-  message: "Minimum price cannot be above the maximum price",
-  path: ["minPrice"],
-};
-
-export const productSchema = productFields.refine(priceBoundsOk, BOUNDS_MESSAGE);
-
-export const productUpdateSchema = productFields.partial().refine(priceBoundsOk, BOUNDS_MESSAGE);
+export const productUpdateSchema = productFields.partial();
 
 export const stockAdjustSchema = z.object({
   change: z.coerce.number().finite().refine((n) => n !== 0, "Change cannot be zero"),

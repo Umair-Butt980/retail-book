@@ -60,17 +60,11 @@ export async function buildSaleLines(rawItems: RawItem[]) {
     const price = round2(item.price ?? product.salePrice);
     const qty = round2(item.qty);
 
-    // Price guard rails set on the product. Zero means "no limit".
+    // Floor price set on the product. Zero means no limit.
     if (product.minPrice > 0 && price < product.minPrice) {
       throw new HttpError(
         422,
         `"${product.name}" cannot be sold below ${money(product.minPrice)} — you entered ${money(price)}`,
-      );
-    }
-    if (product.maxPrice > 0 && price > product.maxPrice) {
-      throw new HttpError(
-        422,
-        `"${product.name}" cannot be sold above ${money(product.maxPrice)} — you entered ${money(price)}`,
       );
     }
 
