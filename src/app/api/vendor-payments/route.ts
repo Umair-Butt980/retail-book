@@ -23,7 +23,7 @@ export const GET = route(
 
     return ok({ payments, total });
   },
-  { roles: ["admin"] },
+  { roles: ["admin", "employee"] },
 );
 
 export const POST = route(
@@ -42,7 +42,7 @@ export const POST = route(
 
     return ok({ payment }, 201);
   },
-  { roles: ["admin"] },
+  { roles: ["admin", "employee"] },
 );
 
 export const dynamic = "force-dynamic";

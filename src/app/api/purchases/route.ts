@@ -33,7 +33,7 @@ export const GET = route(
 
     return ok({ purchases, totals });
   },
-  { roles: ["admin"] },
+  { roles: ["admin", "employee"] },
 );
 
 export const POST = route(
@@ -81,7 +81,7 @@ export const POST = route(
 
     return ok({ purchase }, 201);
   },
-  { roles: ["admin"] },
+  { roles: ["admin", "employee"] },
 );
 
 export const dynamic = "force-dynamic";

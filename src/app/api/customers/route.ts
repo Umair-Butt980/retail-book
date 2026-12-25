@@ -42,7 +42,7 @@ export const GET = route(
 
     return ok({ customers: rows, summary });
   },
-  { roles: ["admin"] },
+  { roles: ["admin", "employee"] },
 );
 
 export const POST = route(
@@ -51,7 +51,7 @@ export const POST = route(
     const customer = await Customer.create(data);
     return ok({ customer }, 201);
   },
-  { roles: ["admin"] },
+  { roles: ["admin", "employee"] },
 );
 
 export const dynamic = "force-dynamic";

@@ -11,7 +11,7 @@ export const DELETE = route<Ctx>(
     if (!payment) notFound("Payment");
     return ok({ deleted: true });
   },
-  { roles: ["admin"] },
+  { roles: ["admin", "employee"] },
 );
 
 export const dynamic = "force-dynamic";

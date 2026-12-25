@@ -1,4 +1,4 @@
-import { route, ok, parseBody, notFound, HttpError } from "@/lib/api";
+import { route, ok, parseBody, notFound } from "@/lib/api";
 import { saleSchema } from "@/lib/validators";
 import { Sale } from "@/models/Sale";
 import { findOrCreateCustomer } from "@/models/Customer";
@@ -6,13 +6,10 @@ import { applyStockChanges, buildSaleLines, saleTotals } from "@/lib/inventory";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-export const GET = route<Ctx>(async ({ ctx, user }) => {
+export const GET = route<Ctx>(async ({ ctx }) => {
   const { id } = await ctx.params;
   const sale = await Sale.findById(id).lean();
   if (!sale) notFound("Bill");
-  if (user.role !== "admin" && String(sale.createdBy) !== user.id) {
-    throw new HttpError(403, "You can only open bills from your own counter");
-  }
   return ok({ sale });
 });
 

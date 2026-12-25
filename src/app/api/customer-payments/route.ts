@@ -23,7 +23,7 @@ export const GET = route(
 
     return ok({ payments, total: round2(payments.reduce((sum, p) => sum + p.amount, 0)) });
   },
-  { roles: ["admin"] },
+  { roles: ["admin", "employee"] },
 );
 
 /** Receiving money against a customer's credit balance. */
@@ -57,7 +57,7 @@ export const POST = route(
 
     return ok({ payment, balance: round2(balance - data.amount) }, 201);
   },
-  { roles: ["admin"] },
+  { roles: ["admin", "employee"] },
 );
 
 export const dynamic = "force-dynamic";

@@ -2,17 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { TOKEN_COOKIE, verifyToken } from "@/lib/auth";
 
 /** Pages only the owner/admin may open. Employees get bounced to the POS. */
-const ADMIN_ONLY = [
-  "/dashboard",
-  "/customers",
-  "/vendors",
-  "/purchases",
-  "/expenses",
-  "/day-close",
-  "/users",
-  "/reports",
-  "/settings",
-];
+const ADMIN_ONLY = ["/dashboard", "/expenses", "/day-close", "/users", "/reports", "/settings"];
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;

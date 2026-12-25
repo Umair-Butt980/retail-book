@@ -18,7 +18,7 @@ export const GET = route<Ctx>(
     ]);
     return ok({ vendor: { ...vendor, ...totals.get(id)!, goods: goods.get(id)! } });
   },
-  { roles: ["admin"] },
+  { roles: ["admin", "employee"] },
 );
 
 export const PATCH = route<Ctx>(
@@ -36,7 +36,7 @@ export const PATCH = route<Ctx>(
     }
     return ok({ vendor });
   },
-  { roles: ["admin"] },
+  { roles: ["admin", "employee"] },
 );
 
 export const DELETE = route<Ctx>(
@@ -60,7 +60,7 @@ export const DELETE = route<Ctx>(
     await vendor.deleteOne();
     return ok({ deleted: true });
   },
-  { roles: ["admin"] },
+  { roles: ["admin", "employee"] },
 );
 
 export const dynamic = "force-dynamic";

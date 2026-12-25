@@ -14,7 +14,7 @@ export const GET = route<Ctx>(
     if (!purchase) notFound("Purchase");
     return ok({ purchase });
   },
-  { roles: ["admin"] },
+  { roles: ["admin", "employee"] },
 );
 
 export const PATCH = route<Ctx>(
@@ -64,7 +64,7 @@ export const PATCH = route<Ctx>(
 
     return ok({ purchase });
   },
-  { roles: ["admin"] },
+  { roles: ["admin", "employee"] },
 );
 
 export const DELETE = route<Ctx>(
@@ -87,7 +87,7 @@ export const DELETE = route<Ctx>(
 
     return ok({ deleted: true });
   },
-  { roles: ["admin"] },
+  { roles: ["admin", "employee"] },
 );
 
 export const dynamic = "force-dynamic";

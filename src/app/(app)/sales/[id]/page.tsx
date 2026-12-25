@@ -18,9 +18,6 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
   const sale = await Sale.findById(id).lean();
   if (!sale) notFound();
 
-  // Staff can only reprint what they rang up themselves.
-  if (user.role !== "admin" && String(sale.createdBy) !== user.id) redirect("/sales");
-
   const plain = JSON.parse(JSON.stringify(sale)) as SaleType;
   return (
     <Suspense>
