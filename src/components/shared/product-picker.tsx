@@ -27,12 +27,15 @@ export function ProductPicker({
   onSelect,
   onCreate,
   placeholder = "Choose product",
+  triggerId,
 }: {
   products: Product[];
   value: string;
   onSelect: (product: Product) => void;
   onCreate?: () => void;
   placeholder?: string;
+  /** Lets a form move keyboard focus onto this picker. */
+  triggerId?: string;
 }) {
   const [open, setOpen] = useState(false);
   const selected = products.find((p) => p._id === value);
@@ -41,6 +44,7 @@ export function ProductPicker({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          id={triggerId}
           variant="outline"
           role="combobox"
           aria-expanded={open}
