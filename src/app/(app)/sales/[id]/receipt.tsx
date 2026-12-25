@@ -91,6 +91,7 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
           <table className="mt-4 w-full text-sm">
             <thead>
               <tr className="border-b text-left">
+                <th className="w-8 pb-2 font-semibold">#</th>
                 <th className="pb-2 font-semibold">Item</th>
                 <th className="pb-2 text-right font-semibold">Qty</th>
                 <th className="pb-2 text-right font-semibold">Rate</th>
@@ -100,6 +101,7 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
             <tbody>
               {sale.items.map((item, index) => (
                 <tr key={`${item.product}-${index}`} className="border-b last:border-0">
+                  <td className="text-muted-foreground py-2 tabular-nums">{index + 1}</td>
                   <td className="py-2 pr-2">{item.name}</td>
                   <td className="py-2 text-right tabular-nums">{formatQty(item.qty, item.unit)}</td>
                   <td className="py-2 text-right tabular-nums">{money(item.price, false)}</td>

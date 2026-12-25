@@ -1,4 +1,4 @@
-import { route, ok, parseBody, notFound } from "@/lib/api";
+import { route, ok, parseBody, notFound, HttpError } from "@/lib/api";
 import { stockAdjustSchema } from "@/lib/validators";
 import { Product } from "@/models/Product";
 import { StockMovement } from "@/models/StockMovement";
@@ -14,7 +14,15 @@ export const POST = route<Ctx>(async ({ ctx, req, user }) => {
   const product = await Product.findById(id);
   if (!product) notFound("Product");
 
-  product.stock = round2(product.stock + change);
+  const next = round2(product.stock + change);
+  if (next < 0) {
+    throw new HttpError(
+      422,
+      `Stock cannot go below zero — "${product.name}" has only ${product.stock} ${product.unit} in hand`,
+    );
+  }
+
+  product.stock = next;
   await product.save();
 
   await StockMovement.create({

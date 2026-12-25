@@ -43,7 +43,6 @@ export const PATCH = route<Ctx>(
         refId: purchase._id,
         note: "Purchase edited",
         user,
-        allowNegative: true,
       },
     );
     await applyStockChanges(
@@ -82,7 +81,6 @@ export const DELETE = route<Ctx>(
         refId: purchase._id,
         note: "Purchase deleted",
         user,
-        allowNegative: true,
       },
     );
     await purchase.deleteOne();

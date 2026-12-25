@@ -148,15 +148,28 @@ async function seedDemo() {
     ...by,
   });
 
+  // Track stock as the demo bills are written so the shop never oversells
+  // itself — the shelf is the limit here exactly as it is in the app.
+  const onHand = new Map<string, number>();
+  for (const p of await Product.find().select("stock").lean()) {
+    onHand.set(String(p._id), p.stock);
+  }
+
   // Two weeks of bills so the dashboard charts have something to draw.
   let billSeq = 0;
+  let skipped = 0;
   for (let d = 13; d >= 0; d--) {
     const billsToday = 3 + ((d * 7) % 4);
     for (let b = 0; b < billsToday; b++) {
       const picks = [products[(d + b) % products.length], products[(d + b + 3) % products.length]];
-      const items = picks.map((p, idx) => {
-        const qty = 1 + ((d + b + idx) % 3);
-        return {
+      const items = [];
+      for (const [idx, p] of picks.entries()) {
+        const key = String(p._id);
+        const available = onHand.get(key) ?? 0;
+        const qty = Math.min(1 + ((d + b + idx) % 3), available);
+        if (qty <= 0) continue;
+        onHand.set(key, round2(available - qty));
+        items.push({
           product: p._id,
           name: p.name,
           unit: p.unit,
@@ -164,8 +177,13 @@ async function seedDemo() {
           price: p.salePrice,
           costPrice: p.costPrice,
           amount: round2(p.salePrice * qty),
-        };
-      });
+        });
+      }
+      if (items.length === 0) {
+        skipped += 1;
+        continue;
+      }
+
       const subTotal = round2(items.reduce((s, i) => s + i.amount, 0));
       const discount = b === 0 ? 20 : 0;
       const total = round2(subTotal - discount);
@@ -200,7 +218,10 @@ async function seedDemo() {
     });
   }
   await Counter.findByIdAndUpdate("sale", { seq: billSeq }, { upsert: true });
-  console.log(`✓ ${billSeq} demo bills across 14 days, plus daily expenses`);
+  console.log(
+    `✓ ${billSeq} demo bills across 14 days, plus daily expenses` +
+      (skipped ? ` (${skipped} skipped — those products had sold out)` : ""),
+  );
 }
 
 function daysAgo(n: number) {

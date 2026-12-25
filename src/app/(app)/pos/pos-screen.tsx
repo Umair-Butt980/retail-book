@@ -279,11 +279,14 @@ export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
               <EmptyState title="No items yet" hint="Tap a product to start the bill." />
             ) : (
               <ul className="divide-y">
-                {cart.map((line) => (
+                {cart.map((line, index) => (
                   <li key={line.productId} className="space-y-2 px-4 py-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">{line.name}</p>
+                        <p className="truncate text-sm font-medium">
+                          <span className="text-muted-foreground mr-1.5 tabular-nums">{index + 1}.</span>
+                          {line.name}
+                        </p>
                         <p className="text-muted-foreground text-xs">
                           {money(line.price)} / {line.unit} · {line.stock} in stock
                         </p>

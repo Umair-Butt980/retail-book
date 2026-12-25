@@ -94,7 +94,11 @@ type StockChange = { product: Types.ObjectId | string; name?: string; change: nu
 
 /**
  * Applies signed stock changes and writes the matching movement rows.
- * `allowNegative` is false for sales so the counter can't oversell.
+ *
+ * Stock can never go below zero — there is no override. Goods that are not on
+ * the shelf cannot be sold, and goods already sold cannot be un-received, so
+ * undoing a purchase that has since been sold is refused rather than silently
+ * pushing the count negative.
  */
 export async function applyStockChanges(
   changes: StockChange[],
@@ -105,7 +109,6 @@ export async function applyStockChanges(
     note?: string;
     user: SessionUser;
     date?: Date;
-    allowNegative?: boolean;
   },
 ) {
   // One net change per product, so repeated lines can't slip past the stock check.
@@ -118,17 +121,19 @@ export async function applyStockChanges(
   const products = await Product.find({ _id: { $in: [...net.keys()] } });
   const byId = new Map(products.map((p) => [String(p._id), p]));
 
-  if (!opts.allowNegative) {
-    for (const [id, change] of net) {
-      const product = byId.get(id);
-      if (!product || change >= 0) continue;
-      if (round2(product.stock + change) < 0) {
-        throw new HttpError(
-          422,
-          `Not enough stock for "${product.name}" — only ${product.stock} ${product.unit} left`,
-        );
-      }
-    }
+  const undoing = opts.reason === "purchase-reverted";
+  for (const [id, change] of net) {
+    const product = byId.get(id);
+    if (!product || change >= 0) continue;
+    if (round2(product.stock + change) >= 0) continue;
+
+    const have = `${product.stock} ${product.unit}`;
+    throw new HttpError(
+      422,
+      undoing
+        ? `Cannot undo this — "${product.name}" has only ${have} left, less than the ${-change} ${product.unit} it brought in. Those goods have already been sold.`
+        : `Not enough stock for "${product.name}" — only ${have} left`,
+    );
   }
 
   const movements = [];

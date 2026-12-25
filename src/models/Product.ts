@@ -8,7 +8,8 @@ const ProductSchema = new Schema(
     unit: { type: String, trim: true, default: "pcs" },
     costPrice: { type: Number, required: true, min: 0, default: 0 },
     salePrice: { type: Number, required: true, min: 0, default: 0 },
-    stock: { type: Number, required: true, default: 0 },
+    // Hard floor: an empty shelf is zero, never less.
+    stock: { type: Number, required: true, default: 0, min: [0, "Stock cannot go below zero"] },
     lowStockAt: { type: Number, default: 5, min: 0 },
     active: { type: Boolean, default: true, index: true },
   },

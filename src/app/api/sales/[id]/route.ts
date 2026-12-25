@@ -63,7 +63,6 @@ export const PATCH = route<Ctx>(
           refId: sale._id,
           note: `Restored after failed edit of ${sale.billNo}`,
           user,
-          allowNegative: true,
         },
       );
       throw err;

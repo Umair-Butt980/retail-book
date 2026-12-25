@@ -36,7 +36,7 @@ export const productSchema = z.object({
   unit: z.string().trim().default("pcs"),
   costPrice: money.default(0),
   salePrice: money.default(0),
-  stock: z.coerce.number().finite().default(0),
+  stock: z.coerce.number().min(0, "Stock cannot be negative").finite().default(0),
   lowStockAt: money.default(5),
   active: z.boolean().default(true),
 });

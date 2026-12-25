@@ -17,6 +17,25 @@ import { Switch } from "@/components/ui/switch";
 import { api, errorMessage } from "@/lib/client";
 import type { Product } from "@/types";
 
+/** Suggestions only — the field accepts anything the shop actually uses. */
+const COMMON_UNITS = [
+  "pcs",
+  "kg",
+  "gram",
+  "litre",
+  "ml",
+  "metre",
+  "foot",
+  "dozen",
+  "pack",
+  "box",
+  "bag",
+  "bottle",
+  "tin",
+  "roll",
+  "pair",
+];
+
 type FormState = {
   name: string;
   sku: string;
@@ -160,10 +179,26 @@ export function ProductDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="unit">Unit</Label>
-              <Input id="unit" value={form.unit} onChange={(e) => set("unit", e.target.value)} />
+              <Label htmlFor="unit">Sold by</Label>
+              <Input
+                id="unit"
+                list="unit-options"
+                placeholder="pcs"
+                value={form.unit}
+                onChange={(e) => set("unit", e.target.value)}
+              />
+              <datalist id="unit-options">
+                {COMMON_UNITS.map((unit) => (
+                  <option key={unit} value={unit} />
+                ))}
+              </datalist>
             </div>
           </div>
+
+          <p className="text-muted-foreground -mt-2 text-xs">
+            &ldquo;Sold by&rdquo; is how you count this item at the counter — pieces, kilos, bottles,
+            dozens. It shows next to the quantity on the bill, e.g. &ldquo;2 {form.unit || "pcs"}&rdquo;.
+          </p>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
