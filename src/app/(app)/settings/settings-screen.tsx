@@ -5,7 +5,13 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,10 +39,19 @@ export function SettingsScreen({
   const [busy, setBusy] = useState(false);
 
   // Blank initials follow the name, so most owners never touch the field.
-  const [initialsTouched, setInitialsTouched] = useState(Boolean(initialShop.initials));
-  const effectiveInitials = initialsTouched && initials ? initials : initialsFor(name);
+  const [initialsTouched, setInitialsTouched] = useState(
+    Boolean(initialShop.initials),
+  );
+  const effectiveInitials =
+    initialsTouched && initials ? initials : initialsFor(name);
 
-  const preview: ShopSettings = { name, initials: effectiveInitials, phone, address, billFooter };
+  const preview: ShopSettings = {
+    name,
+    initials: effectiveInitials,
+    phone,
+    address,
+    billFooter,
+  };
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -77,7 +92,9 @@ export function SettingsScreen({
         <Card>
           <CardHeader>
             <CardTitle>Shop details</CardTitle>
-            <CardDescription>Changes apply everywhere as soon as you save.</CardDescription>
+            <CardDescription>
+              Changes apply everywhere as soon as you save.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={save} className="space-y-5">
@@ -144,7 +161,9 @@ export function SettingsScreen({
                     id="shop-address"
                     rows={2}
                     maxLength={240}
-                    placeholder={"127-New Alamgir Market, Shahalam Market\nLahore"}
+                    placeholder={
+                      "127-New Alamgir Market, Shahalam Market\nLahore"
+                    }
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                   />
@@ -155,17 +174,17 @@ export function SettingsScreen({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="shop-footer">Footer line</Label>
+                <Label htmlFor="shop-footer">Closing line</Label>
                 <Textarea
                   id="shop-footer"
                   rows={2}
                   maxLength={160}
-                  placeholder="M. Abubakar Naseem"
+                  placeholder="Thank you for choosing us."
                   value={billFooter}
                   onChange={(e) => setBillFooter(e.target.value)}
                 />
                 <p className="text-muted-foreground text-xs">
-                  Printed under the address — a proprietor&apos;s name, say.
+                  Printed centred at the very bottom of every bill.
                 </p>
               </div>
 
@@ -177,20 +196,23 @@ export function SettingsScreen({
                   id="shop-billno"
                   inputMode="numeric"
                   value={nextBillNo}
-                  onChange={(e) => setNextBillNo(e.target.value.replace(/[^0-9]/g, ""))}
+                  onChange={(e) =>
+                    setNextBillNo(e.target.value.replace(/[^0-9]/g, ""))
+                  }
                   className="w-48 tabular-nums"
                 />
                 <p className="text-muted-foreground text-xs">
-                  Bills are numbered in plain sequence. Set this to carry on from the book you were
-                  already using — the next bill will be{" "}
-                  <strong>{nextBillNo || initialNextBillNo}</strong>, then {Number(nextBillNo || 0) + 1},
-                  and so on.
+                  Bills are numbered in plain sequence. Set this to carry on
+                  from the book you were already using — the next bill will be{" "}
+                  <strong>{nextBillNo || initialNextBillNo}</strong>, then{" "}
+                  {Number(nextBillNo || 0) + 1}, and so on.
                 </p>
               </div>
 
               <div className="flex items-center justify-between gap-3">
                 <p className="text-muted-foreground text-xs">
-                  Currency is {CURRENCY} — set with NEXT_PUBLIC_CURRENCY in your environment file.
+                  Currency is {CURRENCY} — set with NEXT_PUBLIC_CURRENCY in your
+                  environment file.
                 </p>
                 <Button type="submit" disabled={busy || !name.trim()}>
                   {busy ? "Saving…" : "Save changes"}
@@ -209,8 +231,12 @@ export function SettingsScreen({
             <CardContent>
               <div className="flex flex-col items-center gap-2 rounded-lg border p-5 text-center">
                 <ShopLogo shop={preview} size="lg" />
-                <p className="text-lg font-semibold">{preview.name || "Your shop"}</p>
-                <p className="text-muted-foreground text-sm">Sign in to open the counter</p>
+                <p className="text-lg font-semibold">
+                  {preview.name || "Your shop"}
+                </p>
+                <p className="text-muted-foreground text-sm">
+                  Sign in to open the counter
+                </p>
               </div>
             </CardContent>
           </Card>
@@ -223,18 +249,27 @@ export function SettingsScreen({
               <div className="rounded-lg border p-4 text-center">
                 <div className="flex items-center justify-center gap-2">
                   <ShopLogo shop={preview} size="sm" />
-                  <span className="text-base font-bold">{preview.name || "Your shop"}</span>
+                  <span className="text-base font-bold">
+                    {preview.name || "Your shop"}
+                  </span>
                 </div>
                 {preview.address
                   ? preview.address.split("\n").map((line) => (
-                      <p key={line} className="text-muted-foreground mt-0.5 text-xs">
+                      <p
+                        key={line}
+                        className="text-muted-foreground mt-0.5 text-xs"
+                      >
                         {line}
                       </p>
                     ))
                   : null}
-                {preview.phone ? <p className="text-muted-foreground text-xs">{preview.phone}</p> : null}
-                <div className="text-muted-foreground mt-3 border-t pt-3 text-xs">
-                  {preview.billFooter || "Thank you for shopping with us."}
+                {preview.phone ? (
+                  <p className="text-muted-foreground text-xs">
+                    {preview.phone}
+                  </p>
+                ) : null}
+                <div className="text-muted-foreground mt-6 text-xs">
+                  {preview.billFooter || "Thank you for choosing us."}
                 </div>
               </div>
             </CardContent>
@@ -249,7 +284,9 @@ export function SettingsScreen({
             <CardContent>
               <div className="flex items-center gap-2 rounded-lg border p-3">
                 <ShopLogo shop={preview} size="sm" />
-                <span className="truncate font-semibold">{preview.name || "Your shop"}</span>
+                <span className="truncate font-semibold">
+                  {preview.name || "Your shop"}
+                </span>
               </div>
             </CardContent>
           </Card>

@@ -54,7 +54,11 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
               </Link>
             </Button>
           ) : null}
-          <Button variant="outline" size="sm" onClick={() => downloadSalePdf(sale, shop)}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => downloadSalePdf(sale, shop)}
+          >
             <Download className="size-4" /> PDF
           </Button>
           <Button variant="outline" size="sm" onClick={() => window.print()}>
@@ -71,14 +75,15 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
       {/* The printable bill — A5 */}
       <div className="bill-sheet bg-white p-5 text-black shadow-sm print:p-0 print:shadow-none">
         <div className="text-center">
-          <p className="text-[11px] font-semibold tracking-widest underline">BILL</p>
-          <h1 className="mt-0.5 text-xl font-bold tracking-tight uppercase">{shop.name}</h1>
+          <h1 className="text-xl font-bold tracking-tight uppercase">
+            {shop.name}
+          </h1>
         </div>
 
         <div className="mt-3 space-y-0.5 text-[12px]">
           <div className="flex justify-between gap-4">
             <span>
-              <strong>No :</strong> {sale.billNo}
+              <strong>Bill No :</strong> {sale.billNo}
             </span>
             <span>
               <strong>Date :</strong> {billDate(sale.date)}
@@ -110,9 +115,15 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
               <tr key={`${item.product}-${index}`}>
                 <td className="text-center">{index + 1}</td>
                 <td className="text-left uppercase">{item.name}</td>
-                <td className="text-right tabular-nums">{formatQty(item.qty)}</td>
-                <td className="text-right tabular-nums">{money(item.price, false)}</td>
-                <td className="text-right tabular-nums">{money(item.amount, false)}</td>
+                <td className="text-right tabular-nums">
+                  {formatQty(item.qty)}
+                </td>
+                <td className="text-right tabular-nums">
+                  {money(item.price, false)}
+                </td>
+                <td className="text-right tabular-nums">
+                  {money(item.amount, false)}
+                </td>
               </tr>
             ))}
             {Array.from({ length: blankRows }).map((_, index) => (
@@ -132,13 +143,17 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
                   <td colSpan={4} className="text-right font-medium">
                     Sub Total :
                   </td>
-                  <td className="text-right tabular-nums">{money(sale.subTotal, false)}</td>
+                  <td className="text-right tabular-nums">
+                    {money(sale.subTotal, false)}
+                  </td>
                 </tr>
                 <tr>
                   <td colSpan={4} className="text-right font-medium">
                     Discount :
                   </td>
-                  <td className="text-right tabular-nums">- {money(sale.discount, false)}</td>
+                  <td className="text-right tabular-nums">
+                    - {money(sale.discount, false)}
+                  </td>
                 </tr>
               </>
             ) : null}
@@ -146,9 +161,13 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
               <td colSpan={2} className="text-right font-bold">
                 Total :
               </td>
-              <td className="text-right font-bold tabular-nums">{formatQty(totalQty)}</td>
+              <td className="text-right font-bold tabular-nums">
+                {formatQty(totalQty)}
+              </td>
               <td />
-              <td className="text-right font-bold tabular-nums">{money(sale.total, false)}</td>
+              <td className="text-right font-bold tabular-nums">
+                {money(sale.total, false)}
+              </td>
             </tr>
           </tfoot>
         </table>
@@ -157,14 +176,15 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
           <strong>Amount In Words:</strong> {amountInWords(sale.total)}
         </p>
 
-        {sale.note ? <p className="mt-1 text-[11px]">Note: {sale.note}</p> : null}
+        {sale.note ? (
+          <p className="mt-1 text-[11px]">Note: {sale.note}</p>
+        ) : null}
 
         <div className="mt-6 flex items-end justify-between gap-6 text-[11px]">
           <div className="leading-snug font-semibold">
             {addressLines.map((line) => (
               <p key={line}>{line}</p>
             ))}
-            {shop.billFooter ? <p>{shop.billFooter}</p> : null}
             {shop.phone ? <p>{shop.phone}</p> : null}
           </div>
           <div className="flex shrink-0 gap-6 text-center">
@@ -178,6 +198,13 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
             </div>
           </div>
         </div>
+
+        {/* Closing line, set apart at the very bottom of the bill */}
+        {shop.billFooter ? (
+          <p className="mt-10 text-center text-[12px] font-medium">
+            {shop.billFooter}
+          </p>
+        ) : null}
       </div>
     </div>
   );

@@ -14,7 +14,12 @@ function lastTableY(doc: jsPDF, fallback: number) {
   return withTable.lastAutoTable?.finalY ?? fallback;
 }
 
-function header(doc: jsPDF, shop: ShopSettings, title: string, subtitle?: string) {
+function header(
+  doc: jsPDF,
+  shop: ShopSettings,
+  title: string,
+  subtitle?: string,
+) {
   // Initials badge, mirroring the logo in the app.
   doc.setFillColor(23, 23, 23);
   doc.roundedRect(14, 12, 12, 12, 2.5, 2.5, "F");
@@ -30,7 +35,9 @@ function header(doc: jsPDF, shop: ShopSettings, title: string, subtitle?: string
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
   let y = 29;
-  for (const line of [...shop.address.split(/\r?\n/), shop.phone].filter(Boolean)) {
+  for (const line of [...shop.address.split(/\r?\n/), shop.phone].filter(
+    Boolean,
+  )) {
     doc.text(line.trim(), 14, y);
     y += 5;
   }
@@ -59,13 +66,8 @@ export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
   const margin = 10;
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  doc.text("BILL", centre, 12, { align: "center" });
-  doc.setLineWidth(0.2);
-  doc.line(centre - 4, 12.7, centre + 4, 12.7);
-
   doc.setFontSize(15);
-  doc.text(shop.name.toUpperCase(), centre, 19, { align: "center" });
+  doc.text(shop.name.toUpperCase(), centre, 16, { align: "center" });
 
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
@@ -74,14 +76,16 @@ export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
     month: "2-digit",
     year: "numeric",
   });
-  doc.text(`No : ${sale.billNo}`, margin, 26);
+  doc.text(`Bill No : ${sale.billNo}`, margin, 26);
   doc.text(`Date : ${date}`, pageWidth - margin, 26, { align: "right" });
   doc.text(
     `M/s : ${sale.customerName || "—"}${sale.customerPhone ? ` (${sale.customerPhone})` : ""}`,
     margin,
     31,
   );
-  doc.text(`User : ${sale.createdByName || "—"}`, pageWidth - margin, 31, { align: "right" });
+  doc.text(`User : ${sale.createdByName || "—"}`, pageWidth - margin, 31, {
+    align: "right",
+  });
 
   const totalQty = sale.items.reduce((sum, item) => sum + item.qty, 0);
   const blankRows = Math.max(10 - sale.items.length, 0);
@@ -96,11 +100,20 @@ export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
   for (let i = 0; i < blankRows; i += 1) body.push(["", "", "", "", ""]);
 
   // Labels sit hard against the figures they belong to.
-  const label = (text: string) => ({ content: text, styles: { halign: "right" as const } });
+  const label = (text: string) => ({
+    content: text,
+    styles: { halign: "right" as const },
+  });
   const foot: unknown[][] = [];
   if (sale.discount > 0) {
     foot.push(["", label("Sub Total :"), "", "", money(sale.subTotal, false)]);
-    foot.push(["", label("Discount :"), "", "", `- ${money(sale.discount, false)}`]);
+    foot.push([
+      "",
+      label("Discount :"),
+      "",
+      "",
+      `- ${money(sale.discount, false)}`,
+    ]);
   }
   foot.push(["", label("Total :"), totalQty, "", money(sale.total, false)]);
 
@@ -112,8 +125,19 @@ export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
     // autoTable accepts cell objects here; the array type is looser than its own.
     foot: foot as never,
     theme: "grid",
-    styles: { fontSize: 8, cellPadding: 1.2, lineColor: [0, 0, 0], lineWidth: 0.15, textColor: 0 },
-    headStyles: { fillColor: [255, 255, 255], textColor: 0, fontStyle: "bold", halign: "center" },
+    styles: {
+      fontSize: 8,
+      cellPadding: 1.2,
+      lineColor: [0, 0, 0],
+      lineWidth: 0.15,
+      textColor: 0,
+    },
+    headStyles: {
+      fillColor: [255, 255, 255],
+      textColor: 0,
+      fontStyle: "bold",
+      halign: "center",
+    },
     footStyles: { fillColor: [255, 255, 255], textColor: 0, fontStyle: "bold" },
     columnStyles: {
       0: { cellWidth: 10, halign: "center" },
@@ -129,7 +153,10 @@ export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
   doc.setFont("helvetica", "bold");
   doc.text("Amount In Words:", margin, y);
   doc.setFont("helvetica", "normal");
-  const words = doc.splitTextToSize(amountInWords(sale.total), pageWidth - margin * 2 - 26);
+  const words = doc.splitTextToSize(
+    amountInWords(sale.total),
+    pageWidth - margin * 2 - 26,
+  );
   doc.text(words, margin + 26, y);
   y += words.length * 4 + 6;
 
@@ -138,22 +165,30 @@ export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
     doc.text(line, margin, y);
     y += 4;
   }
-  if (shop.billFooter) {
-    doc.text(shop.billFooter, margin, y);
-    y += 4;
-  }
   if (shop.phone) {
     doc.text(shop.phone, margin, y);
     y += 4;
   }
 
-  const signY = Math.max(y + 2, doc.internal.pageSize.getHeight() - 16);
+  const pageHeight = doc.internal.pageSize.getHeight();
+  // Leave room for the closing line below the signatures.
+  const signY = Math.max(y + 2, pageHeight - 24);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
   doc.line(pageWidth - margin - 62, signY, pageWidth - margin - 36, signY);
   doc.line(pageWidth - margin - 30, signY, pageWidth - margin, signY);
-  doc.text("Checked By", pageWidth - margin - 49, signY + 3.5, { align: "center" });
-  doc.text("Receiver Signature", pageWidth - margin - 15, signY + 3.5, { align: "center" });
+  doc.text("Checked By", pageWidth - margin - 49, signY + 3.5, {
+    align: "center",
+  });
+  doc.text("Receiver Signature", pageWidth - margin - 15, signY + 3.5, {
+    align: "center",
+  });
+
+  if (shop.billFooter) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.text(shop.billFooter, centre, signY + 14, { align: "center" });
+  }
 
   doc.save(`${sale.billNo}.pdf`);
 }
@@ -166,7 +201,12 @@ export function downloadVendorLedgerPdf(
   shop: ShopSettings,
 ) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
-  const startY = header(doc, shop, `Vendor statement — ${vendor.name}`, vendor.phone || undefined);
+  const startY = header(
+    doc,
+    shop,
+    `Vendor statement — ${vendor.name}`,
+    vendor.phone || undefined,
+  );
 
   autoTable(doc, {
     startY: startY + 4,
@@ -190,7 +230,11 @@ export function downloadVendorLedgerPdf(
 
   doc.setFontSize(11);
   doc.setFont("helvetica", "bold");
-  doc.text(`Closing balance: ${money(balance)}`, 14, lastTableY(doc, startY) + 10);
+  doc.text(
+    `Closing balance: ${money(balance)}`,
+    14,
+    lastTableY(doc, startY) + 10,
+  );
 
   doc.save(`${vendor.name.replace(/\s+/g, "-").toLowerCase()}-statement.pdf`);
 }
@@ -227,7 +271,10 @@ export function downloadStatementPdf(statement: Statement, shop: ShopSettings) {
     autoTable(doc, {
       startY: y + 6,
       head: [["Expenses by category", "Amount"]],
-      body: statement.expensesByCategory.map((e) => [e.category, money(e.total)]),
+      body: statement.expensesByCategory.map((e) => [
+        e.category,
+        money(e.total),
+      ]),
       styles: { fontSize: 9, cellPadding: 2 },
       headStyles: { fillColor: [38, 38, 38] },
       columnStyles: { 1: { halign: "right" } },
@@ -239,10 +286,19 @@ export function downloadStatementPdf(statement: Statement, shop: ShopSettings) {
     autoTable(doc, {
       startY: y + 6,
       head: [["Best sellers", "Qty", "Revenue", "Profit"]],
-      body: statement.topProducts.map((p) => [p.name, String(p.qty), money(p.revenue), money(p.profit)]),
+      body: statement.topProducts.map((p) => [
+        p.name,
+        String(p.qty),
+        money(p.revenue),
+        money(p.profit),
+      ]),
       styles: { fontSize: 9, cellPadding: 2 },
       headStyles: { fillColor: [38, 38, 38] },
-      columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } },
+      columnStyles: {
+        1: { halign: "right" },
+        2: { halign: "right" },
+        3: { halign: "right" },
+      },
     });
     y = lastTableY(doc, y);
   }
@@ -267,5 +323,7 @@ export function downloadStatementPdf(statement: Statement, shop: ShopSettings) {
     },
   });
 
-  doc.save(`statement-${statement.from.slice(0, 10)}-to-${statement.to.slice(0, 10)}.pdf`);
+  doc.save(
+    `statement-${statement.from.slice(0, 10)}-to-${statement.to.slice(0, 10)}.pdf`,
+  );
 }
