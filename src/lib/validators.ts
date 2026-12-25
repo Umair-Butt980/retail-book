@@ -133,7 +133,7 @@ export const settingsSchema = z.object({
     .regex(/^[A-Z0-9]*$/, "Letters and numbers only")
     .default(""),
   phone: z.string().trim().max(40).default(""),
-  address: z.string().trim().max(160).default(""),
+  address: z.string().trim().max(240).default(""),
   billFooter: z.string().trim().max(160).default(""),
 });
 

@@ -123,21 +123,33 @@ export function SettingsScreen({ initialShop }: { initialShop: ShopSettings }) {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="shop-address">Address</Label>
-                  <Input id="shop-address" value={address} onChange={(e) => setAddress(e.target.value)} />
+                  <Textarea
+                    id="shop-address"
+                    rows={2}
+                    maxLength={240}
+                    placeholder={"127-New Alamgir Market, Shahalam Market\nLahore"}
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                  />
+                  <p className="text-muted-foreground text-xs">
+                    Each line prints as its own line at the foot of a bill.
+                  </p>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="shop-footer">Bill footer</Label>
+                <Label htmlFor="shop-footer">Footer line</Label>
                 <Textarea
                   id="shop-footer"
                   rows={2}
                   maxLength={160}
-                  placeholder="Thank you for shopping with us."
+                  placeholder="M. Abubakar Naseem"
                   value={billFooter}
                   onChange={(e) => setBillFooter(e.target.value)}
                 />
-                <p className="text-muted-foreground text-xs">Printed at the bottom of every bill.</p>
+                <p className="text-muted-foreground text-xs">
+                  Printed under the address — a proprietor&apos;s name, say.
+                </p>
               </div>
 
               <div className="flex items-center justify-between gap-3">
@@ -177,9 +189,13 @@ export function SettingsScreen({ initialShop }: { initialShop: ShopSettings }) {
                   <ShopLogo shop={preview} size="sm" />
                   <span className="text-base font-bold">{preview.name || "Your shop"}</span>
                 </div>
-                {preview.address ? (
-                  <p className="text-muted-foreground mt-1 text-xs">{preview.address}</p>
-                ) : null}
+                {preview.address
+                  ? preview.address.split("\n").map((line) => (
+                      <p key={line} className="text-muted-foreground mt-0.5 text-xs">
+                        {line}
+                      </p>
+                    ))
+                  : null}
                 {preview.phone ? <p className="text-muted-foreground text-xs">{preview.phone}</p> : null}
                 <div className="text-muted-foreground mt-3 border-t pt-3 text-xs">
                   {preview.billFooter || "Thank you for shopping with us."}

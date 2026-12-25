@@ -2,8 +2,9 @@
 
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { money, formatDateTime, formatDate } from "@/lib/format";
+import { money, formatDate } from "@/lib/format";
 import { dayLabel } from "@/lib/date";
+import { amountInWords } from "@/lib/amount-in-words";
 import type { ShopSettings } from "@/lib/shop-config";
 import type { LedgerEntry, Sale, Statement, Vendor } from "@/types";
 
@@ -13,23 +14,7 @@ function lastTableY(doc: jsPDF, fallback: number) {
   return withTable.lastAutoTable?.finalY ?? fallback;
 }
 
-/** The shop name, large and faint, rotated behind the page contents. */
-function watermark(doc: jsPDF, text: string) {
-  const { width, height } = doc.internal.pageSize;
-  doc.saveGraphicsState();
-  // 8% opacity keeps it visible without fighting the figures on top.
-  doc.setGState(new (doc as unknown as { GState: new (o: object) => unknown }).GState({ opacity: 0.08 }));
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(Math.min(64, (width * 1.6) / Math.max(text.length, 6)) + 18);
-  doc.setTextColor(0);
-  doc.text(text, width / 2, height / 2, { align: "center", angle: 24 });
-  doc.restoreGraphicsState();
-  doc.setTextColor(0);
-}
-
 function header(doc: jsPDF, shop: ShopSettings, title: string, subtitle?: string) {
-  watermark(doc, shop.name);
-
   // Initials badge, mirroring the logo in the app.
   doc.setFillColor(23, 23, 23);
   doc.roundedRect(14, 12, 12, 12, 2.5, 2.5, "F");
@@ -45,8 +30,8 @@ function header(doc: jsPDF, shop: ShopSettings, title: string, subtitle?: string
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
   let y = 29;
-  for (const line of [shop.address, shop.phone].filter(Boolean)) {
-    doc.text(line, 14, y);
+  for (const line of [...shop.address.split(/\r?\n/), shop.phone].filter(Boolean)) {
+    doc.text(line.trim(), 14, y);
     y += 5;
   }
 
@@ -63,62 +48,112 @@ function header(doc: jsPDF, shop: ShopSettings, title: string, subtitle?: string
   return y + 8;
 }
 
-/** Downloads a one-page invoice for a bill. */
+/**
+ * Downloads the bill as A5, matching the printed layout: a ruled grid, the
+ * total quantity alongside the total amount, and the amount spelled out.
+ */
 export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
-  const startY = header(doc, shop, `Bill ${sale.billNo}`, formatDateTime(sale.date));
-  const hasCustomer = Boolean(sale.customerName || sale.customerPhone);
+  const doc = new jsPDF({ unit: "mm", format: "a5" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const centre = pageWidth / 2;
+  const margin = 10;
 
-  if (hasCustomer) {
-    doc.setFontSize(9);
-    doc.text(
-      `Customer: ${[sale.customerName, sale.customerPhone].filter(Boolean).join(" · ")}`,
-      14,
-      startY + 4,
-    );
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  doc.text("BILL", centre, 12, { align: "center" });
+  doc.setLineWidth(0.2);
+  doc.line(centre - 4, 12.7, centre + 4, 12.7);
+
+  doc.setFontSize(15);
+  doc.text(shop.name.toUpperCase(), centre, 19, { align: "center" });
+
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  const date = new Date(sale.date).toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+  doc.text(`No : ${sale.billNo}`, margin, 26);
+  doc.text(`Date : ${date}`, pageWidth - margin, 26, { align: "right" });
+  doc.text(
+    `M/s : ${sale.customerName || "—"}${sale.customerPhone ? ` (${sale.customerPhone})` : ""}`,
+    margin,
+    31,
+  );
+  doc.text(`User : ${sale.createdByName || "—"}`, pageWidth - margin, 31, { align: "right" });
+
+  const totalQty = sale.items.reduce((sum, item) => sum + item.qty, 0);
+  const blankRows = Math.max(10 - sale.items.length, 0);
+
+  const body: (string | number)[][] = sale.items.map((item, index) => [
+    index + 1,
+    item.name.toUpperCase(),
+    item.qty,
+    money(item.price, false),
+    money(item.amount, false),
+  ]);
+  for (let i = 0; i < blankRows; i += 1) body.push(["", "", "", "", ""]);
+
+  // Labels sit hard against the figures they belong to.
+  const label = (text: string) => ({ content: text, styles: { halign: "right" as const } });
+  const foot: unknown[][] = [];
+  if (sale.discount > 0) {
+    foot.push(["", label("Sub Total :"), "", "", money(sale.subTotal, false)]);
+    foot.push(["", label("Discount :"), "", "", `- ${money(sale.discount, false)}`]);
   }
+  foot.push(["", label("Total :"), totalQty, "", money(sale.total, false)]);
 
   autoTable(doc, {
-    startY: startY + (hasCustomer ? 9 : 4),
-    head: [["#", "Item", "Qty", "Rate", "Amount"]],
-    body: sale.items.map((item, index) => [
-      index + 1,
-      item.name,
-      `${item.qty} ${item.unit}`,
-      money(item.price, false),
-      money(item.amount, false),
-    ]),
-    styles: { fontSize: 9, cellPadding: 2 },
-    headStyles: { fillColor: [38, 38, 38] },
-    // Let the watermark show through the table body.
-    bodyStyles: { fillColor: undefined },
+    startY: 34,
+    margin: { left: margin, right: margin },
+    head: [["S.No.", "Item Description", "Qty", "Rate", "Amount"]],
+    body,
+    // autoTable accepts cell objects here; the array type is looser than its own.
+    foot: foot as never,
+    theme: "grid",
+    styles: { fontSize: 8, cellPadding: 1.2, lineColor: [0, 0, 0], lineWidth: 0.15, textColor: 0 },
+    headStyles: { fillColor: [255, 255, 255], textColor: 0, fontStyle: "bold", halign: "center" },
+    footStyles: { fillColor: [255, 255, 255], textColor: 0, fontStyle: "bold" },
     columnStyles: {
-      0: { cellWidth: 10 },
-      2: { halign: "right" },
-      3: { halign: "right" },
-      4: { halign: "right" },
+      0: { cellWidth: 10, halign: "center" },
+      1: { cellWidth: "auto" },
+      2: { cellWidth: 13, halign: "right" },
+      3: { cellWidth: 18, halign: "right" },
+      4: { cellWidth: 22, halign: "right" },
     },
   });
 
-  const rows: [string, string][] = [
-    ["Subtotal", money(sale.subTotal)],
-    ...(sale.discount ? ([["Discount", `- ${money(sale.discount)}`]] as [string, string][]) : []),
-    ["Total", money(sale.total)],
-    ["Paid by", sale.paymentMethod.toUpperCase()],
-  ];
-
-  autoTable(doc, {
-    startY: lastTableY(doc, startY) + 4,
-    body: rows,
-    theme: "plain",
-    styles: { fontSize: 10 },
-    columnStyles: { 0: { halign: "right", cellWidth: 140 }, 1: { halign: "right", fontStyle: "bold" } },
-  });
-
+  let y = lastTableY(doc, 34) + 5;
   doc.setFontSize(8);
-  doc.setTextColor(120);
-  doc.text(shop.billFooter || "Thank you for shopping with us.", 105, 280, { align: "center" });
-  doc.text(`Served by ${sale.createdByName || "—"}`, 105, 285, { align: "center" });
+  doc.setFont("helvetica", "bold");
+  doc.text("Amount In Words:", margin, y);
+  doc.setFont("helvetica", "normal");
+  const words = doc.splitTextToSize(amountInWords(sale.total), pageWidth - margin * 2 - 26);
+  doc.text(words, margin + 26, y);
+  y += words.length * 4 + 6;
+
+  doc.setFont("helvetica", "bold");
+  for (const line of shop.address.split(/\r?\n/).filter(Boolean)) {
+    doc.text(line, margin, y);
+    y += 4;
+  }
+  if (shop.billFooter) {
+    doc.text(shop.billFooter, margin, y);
+    y += 4;
+  }
+  if (shop.phone) {
+    doc.text(shop.phone, margin, y);
+    y += 4;
+  }
+
+  const signY = Math.max(y + 2, doc.internal.pageSize.getHeight() - 16);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.5);
+  doc.line(pageWidth - margin - 62, signY, pageWidth - margin - 36, signY);
+  doc.line(pageWidth - margin - 30, signY, pageWidth - margin, signY);
+  doc.text("Checked By", pageWidth - margin - 49, signY + 3.5, { align: "center" });
+  doc.text("Receiver Signature", pageWidth - margin - 15, signY + 3.5, { align: "center" });
 
   doc.save(`${sale.billNo}.pdf`);
 }

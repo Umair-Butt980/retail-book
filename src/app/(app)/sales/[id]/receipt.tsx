@@ -5,11 +5,23 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Download, Pencil, Plus, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { ShopLogo, useShop } from "@/components/shop-provider";
-import { formatDateTime, money, qty as formatQty } from "@/lib/format";
+import { useShop } from "@/components/shop-provider";
+import { money, qty as formatQty, round2 } from "@/lib/format";
+import { amountInWords } from "@/lib/amount-in-words";
 import { downloadSalePdf } from "@/lib/pdf";
 import type { Sale } from "@/types";
+
+/** 19/12/2026 — the format the printed bill uses. */
+function billDate(value: string) {
+  return new Date(value).toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+/** Blank ruled rows so a short bill still fills the page. */
+const MIN_ROWS = 10;
 
 export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
   const shop = useShop();
@@ -17,13 +29,17 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
 
   useEffect(() => {
     if (!autoPrint) return;
-    // Let the receipt paint before the browser's print dialog takes over.
+    // Let the bill paint before the browser's print dialog takes over.
     const timer = setTimeout(() => window.print(), 350);
     return () => clearTimeout(timer);
   }, [autoPrint]);
 
+  const totalQty = round2(sale.items.reduce((sum, item) => sum + item.qty, 0));
+  const blankRows = Math.max(MIN_ROWS - sale.items.length, 0);
+  const addressLines = shop.address.split(/\r?\n/).filter(Boolean);
+
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 p-4 sm:p-6 print:max-w-none print:p-0">
+    <div className="mx-auto w-full max-w-[148mm] space-y-4 p-4 print:max-w-none print:p-0">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <Button variant="ghost" size="sm" asChild>
           <Link href="/sales">
@@ -52,88 +68,115 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
         </div>
       </div>
 
-      {/* The printable bill. `watermark-sheet` paints the shop name behind it. */}
-      <div className="bg-background watermark-sheet relative rounded-lg border p-6 print:rounded-none print:border-0 print:p-0">
-        <span className="watermark" aria-hidden>
-          {shop.name}
-        </span>
+      {/* The printable bill — A5 */}
+      <div className="bill-sheet bg-white p-5 text-black shadow-sm print:p-0 print:shadow-none">
+        <div className="text-center">
+          <p className="text-[11px] font-semibold tracking-widest underline">BILL</p>
+          <h1 className="mt-0.5 text-xl font-bold tracking-tight uppercase">{shop.name}</h1>
+        </div>
 
-        <div className="relative">
-          <div className="flex flex-col items-center gap-2 text-center">
-            <ShopLogo shop={shop} size="md" />
-            <div>
-              <h1 className="text-xl font-bold tracking-tight">{shop.name}</h1>
-              {shop.address ? <p className="text-muted-foreground text-xs">{shop.address}</p> : null}
-              {shop.phone ? <p className="text-muted-foreground text-xs">{shop.phone}</p> : null}
-            </div>
+        <div className="mt-3 space-y-0.5 text-[12px]">
+          <div className="flex justify-between gap-4">
+            <span>
+              <strong>No :</strong> {sale.billNo}
+            </span>
+            <span>
+              <strong>Date :</strong> {billDate(sale.date)}
+            </span>
           </div>
-
-          <Separator className="my-4" />
-
-          <div className="flex flex-wrap justify-between gap-2 text-sm">
-            <div>
-              <p className="font-semibold">{sale.billNo}</p>
-              <p className="text-muted-foreground text-xs">{formatDateTime(sale.date)}</p>
-            </div>
-            <div className="text-right text-xs">
-              <p className="text-muted-foreground">Served by {sale.createdByName || "—"}</p>
-              <p className="text-muted-foreground capitalize">Paid by {sale.paymentMethod}</p>
-            </div>
+          <div className="flex justify-between gap-4">
+            <span className="truncate">
+              <strong>M/s :</strong> {sale.customerName || "—"}
+              {sale.customerPhone ? ` (${sale.customerPhone})` : ""}
+            </span>
+            <span className="shrink-0">
+              <strong>User :</strong> {sale.createdByName || "—"}
+            </span>
           </div>
+        </div>
 
-          {sale.customerName || sale.customerPhone ? (
-            <p className="mt-2 text-sm">
-              <span className="text-muted-foreground">Customer: </span>
-              {[sale.customerName, sale.customerPhone].filter(Boolean).join(" · ")}
-            </p>
-          ) : null}
-
-          <table className="mt-4 w-full text-sm">
-            <thead>
-              <tr className="border-b text-left">
-                <th className="w-8 pb-2 font-semibold">#</th>
-                <th className="pb-2 font-semibold">Item</th>
-                <th className="pb-2 text-right font-semibold">Qty</th>
-                <th className="pb-2 text-right font-semibold">Rate</th>
-                <th className="pb-2 text-right font-semibold">Amount</th>
+        <table className="bill-table mt-2 w-full border-collapse text-[12px]">
+          <thead>
+            <tr>
+              <th className="w-10">S.No.</th>
+              <th className="text-left">Item Description</th>
+              <th className="w-14">Qty</th>
+              <th className="w-20">Rate</th>
+              <th className="w-24">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sale.items.map((item, index) => (
+              <tr key={`${item.product}-${index}`}>
+                <td className="text-center">{index + 1}</td>
+                <td className="text-left uppercase">{item.name}</td>
+                <td className="text-right tabular-nums">{formatQty(item.qty)}</td>
+                <td className="text-right tabular-nums">{money(item.price, false)}</td>
+                <td className="text-right tabular-nums">{money(item.amount, false)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {sale.items.map((item, index) => (
-                <tr key={`${item.product}-${index}`} className="border-b last:border-0">
-                  <td className="text-muted-foreground py-2 tabular-nums">{index + 1}</td>
-                  <td className="py-2 pr-2">{item.name}</td>
-                  <td className="py-2 text-right tabular-nums">{formatQty(item.qty, item.unit)}</td>
-                  <td className="py-2 text-right tabular-nums">{money(item.price, false)}</td>
-                  <td className="py-2 text-right tabular-nums">{money(item.amount, false)}</td>
+            ))}
+            {Array.from({ length: blankRows }).map((_, index) => (
+              <tr key={`blank-${index}`} className="bill-blank">
+                <td>&nbsp;</td>
+                <td />
+                <td />
+                <td />
+                <td />
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            {sale.discount > 0 ? (
+              <>
+                <tr>
+                  <td colSpan={4} className="text-right font-medium">
+                    Sub Total :
+                  </td>
+                  <td className="text-right tabular-nums">{money(sale.subTotal, false)}</td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <div className="mt-4 ml-auto max-w-[280px] space-y-1 text-sm">
-            <div className="text-muted-foreground flex justify-between">
-              <span>Subtotal</span>
-              <span className="tabular-nums">{money(sale.subTotal)}</span>
-            </div>
-            {sale.discount ? (
-              <div className="text-muted-foreground flex justify-between">
-                <span>Discount</span>
-                <span className="tabular-nums">- {money(sale.discount)}</span>
-              </div>
+                <tr>
+                  <td colSpan={4} className="text-right font-medium">
+                    Discount :
+                  </td>
+                  <td className="text-right tabular-nums">- {money(sale.discount, false)}</td>
+                </tr>
+              </>
             ) : null}
-            <Separator className="my-1" />
-            <div className="flex justify-between text-lg font-bold">
-              <span>Total</span>
-              <span className="tabular-nums">{money(sale.total)}</span>
+            <tr className="bill-total">
+              <td colSpan={2} className="text-right font-bold">
+                Total :
+              </td>
+              <td className="text-right font-bold tabular-nums">{formatQty(totalQty)}</td>
+              <td />
+              <td className="text-right font-bold tabular-nums">{money(sale.total, false)}</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <p className="mt-2 text-[11px] leading-snug">
+          <strong>Amount In Words:</strong> {amountInWords(sale.total)}
+        </p>
+
+        {sale.note ? <p className="mt-1 text-[11px]">Note: {sale.note}</p> : null}
+
+        <div className="mt-6 flex items-end justify-between gap-6 text-[11px]">
+          <div className="leading-snug font-semibold">
+            {addressLines.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+            {shop.billFooter ? <p>{shop.billFooter}</p> : null}
+            {shop.phone ? <p>{shop.phone}</p> : null}
+          </div>
+          <div className="flex shrink-0 gap-6 text-center">
+            <div>
+              <div className="h-5 w-24 border-b border-black" />
+              <p className="mt-0.5">Checked By</p>
+            </div>
+            <div>
+              <div className="h-5 w-28 border-b border-black" />
+              <p className="mt-0.5">Receiver Signature</p>
             </div>
           </div>
-
-          {sale.note ? <p className="text-muted-foreground mt-4 text-xs">Note: {sale.note}</p> : null}
-
-          <p className="text-muted-foreground mt-8 text-center text-xs">
-            {shop.billFooter || "Thank you for shopping with us."}
-          </p>
         </div>
       </div>
     </div>

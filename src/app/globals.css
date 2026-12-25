@@ -139,53 +139,54 @@
     font-variant-numeric: tabular-nums;
   }
 }
-/*
- * Bill watermark: the shop name set large and faint, diagonally behind the
- * contents. Kept light enough that the printed figures stay readable.
- */
-.watermark-sheet {
-  isolation: isolate;
-  overflow: hidden;
+
+/* ---- Printed bill (A5) ------------------------------------------------- */
+
+.bill-table th,
+.bill-table td {
+  border: 1px solid #000;
+  padding: 2px 4px;
+  vertical-align: top;
 }
 
-.watermark-sheet > .watermark {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transform: rotate(-24deg);
-  font-size: clamp(2.5rem, 12vw, 5.5rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1;
+.bill-table thead th {
   text-align: center;
-  white-space: nowrap;
-  color: var(--foreground);
-  opacity: 0.05;
-  pointer-events: none;
-  user-select: none;
+  font-weight: 600;
 }
 
-/* Receipts and statements print without the app chrome. */
-@media print {
-  .watermark-sheet > .watermark {
-    opacity: 0.08;
-    /* Browsers drop background graphics by default; this is real text, so it
-       survives — force the colour anyway for consistent output. */
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
+/* Ruled blank rows keep the grid looking like a printed book. */
+.bill-table .bill-blank td {
+  height: 1.35rem;
+  border-color: #000;
+  border-style: dotted;
+  border-top-style: none;
+  border-bottom-style: dotted;
+}
 
+.bill-table tfoot td {
+  border-top: 1px solid #000;
+}
+
+.bill-sheet {
+  width: 100%;
+}
+
+@media print {
   html,
   body {
     background: #fff;
     color: #000;
   }
 
+  /* Bills print on A5; everything else keeps the default sheet. */
   @page {
-    margin: 12mm;
+    size: A5;
+    margin: 8mm;
+  }
+
+  .bill-sheet {
+    width: auto;
+    font-size: 12px;
   }
 
   .print-break-before {

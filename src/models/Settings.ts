@@ -11,6 +11,7 @@ const SettingsSchema = new Schema(
     /** Shown as the logo badge. Derived from the name unless the owner sets it. */
     initials: { type: String, trim: true, uppercase: true, maxlength: 3, default: "" },
     phone: { type: String, trim: true, default: "" },
+    /** May span several lines — printed as-is at the foot of a bill. */
     address: { type: String, trim: true, default: "" },
     /** Printed at the bottom of every bill. */
     billFooter: { type: String, trim: true, default: "Thank you for shopping with us." },
