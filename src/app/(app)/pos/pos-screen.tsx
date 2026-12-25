@@ -24,6 +24,9 @@ type CartLine = {
   /** Ceiling for this line — shelf stock plus whatever this bill already took. */
   stock: number;
   qty: number;
+  /** Price guard rails from the product; 0 means no limit. */
+  minPrice: number;
+  maxPrice: number;
 };
 
 export type EditableBill = {
@@ -33,7 +36,16 @@ export type EditableBill = {
   paymentMethod: "cash" | "card" | "bank" | "credit";
   customerName: string;
   customerPhone: string;
-  items: { productId: string; name: string; unit: string; price: number; qty: number; available: number }[];
+  items: {
+    productId: string;
+    name: string;
+    unit: string;
+    price: number;
+    qty: number;
+    available: number;
+    minPrice: number;
+    maxPrice: number;
+  }[];
 };
 
 export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
@@ -65,6 +77,8 @@ export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
       price: item.price,
       stock: item.available,
       qty: item.qty,
+      minPrice: item.minPrice,
+      maxPrice: item.maxPrice,
     })),
   );
   const [discount, setDiscount] = useState(editBill?.discount ? String(editBill.discount) : "");
@@ -82,6 +96,23 @@ export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
   }, [cart, discount]);
 
   const totalQty = round2(cart.reduce((sum, line) => sum + line.qty, 0));
+
+  /**
+   * The same rule the server enforces, applied as the rate is typed so the
+   * counter hears about it before saving.
+   */
+  function priceError(
+    product: { name: string; minPrice: number; maxPrice: number },
+    price: number,
+  ): string | null {
+    if (product.minPrice > 0 && price < product.minPrice) {
+      return `${product.name} cannot be sold below ${money(product.minPrice)}`;
+    }
+    if (product.maxPrice > 0 && price > product.maxPrice) {
+      return `${product.name} cannot be sold above ${money(product.maxPrice)}`;
+    }
+    return null;
+  }
 
   /** Picking an item moves focus to quantity — the counter never reaches for the mouse. */
   function choose(product: Product) {
@@ -120,6 +151,12 @@ export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
       return;
     }
 
+    const bad = priceError(picked, price);
+    if (bad) {
+      toast.error(bad);
+      return;
+    }
+
     const already = cart.find((line) => line.productId === picked._id)?.qty ?? 0;
     if (already + qty > picked.stock) {
       toast.warning(
@@ -151,6 +188,8 @@ export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
           price,
           stock: picked.stock,
           qty,
+          minPrice: picked.minPrice,
+          maxPrice: picked.maxPrice,
         },
       ];
     });
@@ -414,7 +453,21 @@ export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
                         onChange={(e) =>
                           updateLine(line.productId, { price: Math.max(Number(e.target.value) || 0, 0) })
                         }
-                        className="h-9 text-right tabular-nums"
+                        onBlur={() => {
+                          const bad = priceError(line, line.price);
+                          if (!bad) return;
+                          toast.error(bad);
+                          updateLine(line.productId, {
+                            price:
+                              line.minPrice > 0 && line.price < line.minPrice
+                                ? line.minPrice
+                                : line.maxPrice,
+                          });
+                        }}
+                        className={cn(
+                          "h-9 text-right tabular-nums",
+                          priceError(line, line.price) && "border-red-500 text-red-600",
+                        )}
                       />
                     </td>
                     <td className="px-3 py-2 text-right font-medium tabular-nums">
@@ -559,9 +612,18 @@ export function PosScreen({ editBill }: { editBill: EditableBill | null }) {
         </div>
 
         {picked ? (
-          <Badge variant="secondary" className="mt-3 w-full justify-center">
-            {picked.name} selected — enter quantity
-          </Badge>
+          <div className="mt-3 space-y-1">
+            <Badge variant="secondary" className="w-full justify-center">
+              {picked.name} selected — enter quantity
+            </Badge>
+            {picked.minPrice > 0 || picked.maxPrice > 0 ? (
+              <p className="text-muted-foreground text-center text-xs">
+                Allowed rate:{" "}
+                {picked.minPrice > 0 ? money(picked.minPrice) : "any"} —{" "}
+                {picked.maxPrice > 0 ? money(picked.maxPrice) : "any"}
+              </p>
+            ) : null}
+          </div>
         ) : null}
       </aside>
     </div>

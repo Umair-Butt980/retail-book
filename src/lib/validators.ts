@@ -29,19 +29,32 @@ export const userUpdateSchema = z.object({
   active: z.boolean().optional(),
 });
 
-export const productSchema = z.object({
+const productFields = z.object({
   name: z.string().trim().min(1, "Product name is required"),
   sku: z.string().trim().toUpperCase().default(""),
   category: z.string().trim().default("General"),
   unit: z.string().trim().default("pcs"),
   costPrice: money.default(0),
   salePrice: money.default(0),
+  minPrice: money.default(0),
+  maxPrice: money.default(0),
   stock: z.coerce.number().min(0, "Stock cannot be negative").finite().default(0),
   lowStockAt: money.default(5),
   active: z.boolean().default(true),
 });
 
-export const productUpdateSchema = productSchema.partial();
+/** A zero on either bound means "no limit", so only check when both are set. */
+const priceBoundsOk = (p: { minPrice?: number; maxPrice?: number }) =>
+  !p.minPrice || !p.maxPrice || p.minPrice <= p.maxPrice;
+
+const BOUNDS_MESSAGE = {
+  message: "Minimum price cannot be above the maximum price",
+  path: ["minPrice"],
+};
+
+export const productSchema = productFields.refine(priceBoundsOk, BOUNDS_MESSAGE);
+
+export const productUpdateSchema = productFields.partial().refine(priceBoundsOk, BOUNDS_MESSAGE);
 
 export const stockAdjustSchema = z.object({
   change: z.coerce.number().finite().refine((n) => n !== 0, "Change cannot be zero"),
@@ -124,6 +137,8 @@ export const customerPaymentSchema = z.object({
 });
 
 export const settingsSchema = z.object({
+  /** Moves the bill sequence, e.g. to carry on from a paper book. */
+  nextBillNo: z.coerce.number().int().min(1).max(999_999_999).optional(),
   name: z.string().trim().min(1, "Shop name is required").max(60, "Shop name is too long"),
   initials: z
     .string()

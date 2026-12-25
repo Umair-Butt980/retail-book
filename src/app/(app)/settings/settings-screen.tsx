@@ -16,13 +16,20 @@ import { api, errorMessage } from "@/lib/client";
 import { CURRENCY } from "@/lib/currency";
 import { initialsFor, type ShopSettings } from "@/lib/shop-config";
 
-export function SettingsScreen({ initialShop }: { initialShop: ShopSettings }) {
+export function SettingsScreen({
+  initialShop,
+  initialNextBillNo,
+}: {
+  initialShop: ShopSettings;
+  initialNextBillNo: number;
+}) {
   const router = useRouter();
   const [name, setName] = useState(initialShop.name);
   const [initials, setInitials] = useState(initialShop.initials);
   const [phone, setPhone] = useState(initialShop.phone);
   const [address, setAddress] = useState(initialShop.address);
   const [billFooter, setBillFooter] = useState(initialShop.billFooter);
+  const [nextBillNo, setNextBillNo] = useState(String(initialNextBillNo));
   const [busy, setBusy] = useState(false);
 
   // Blank initials follow the name, so most owners never touch the field.
@@ -37,7 +44,17 @@ export function SettingsScreen({ initialShop }: { initialShop: ShopSettings }) {
     try {
       await api("/api/settings", {
         method: "PATCH",
-        json: { name, initials: initialsTouched ? initials : "", phone, address, billFooter },
+        json: {
+          name,
+          initials: initialsTouched ? initials : "",
+          phone,
+          address,
+          billFooter,
+          // Only send it when the owner actually changed the sequence.
+          ...(Number(nextBillNo) && Number(nextBillNo) !== initialNextBillNo
+            ? { nextBillNo: Number(nextBillNo) }
+            : {}),
+        },
       });
       toast.success("Shop details saved");
       // The header, login screen and bills all read this from the server.
@@ -149,6 +166,25 @@ export function SettingsScreen({ initialShop }: { initialShop: ShopSettings }) {
                 />
                 <p className="text-muted-foreground text-xs">
                   Printed under the address — a proprietor&apos;s name, say.
+                </p>
+              </div>
+
+              <Separator />
+
+              <div className="space-y-2">
+                <Label htmlFor="shop-billno">Next bill number</Label>
+                <Input
+                  id="shop-billno"
+                  inputMode="numeric"
+                  value={nextBillNo}
+                  onChange={(e) => setNextBillNo(e.target.value.replace(/[^0-9]/g, ""))}
+                  className="w-48 tabular-nums"
+                />
+                <p className="text-muted-foreground text-xs">
+                  Bills are numbered in plain sequence. Set this to carry on from the book you were
+                  already using — the next bill will be{" "}
+                  <strong>{nextBillNo || initialNextBillNo}</strong>, then {Number(nextBillNo || 0) + 1},
+                  and so on.
                 </p>
               </div>
 

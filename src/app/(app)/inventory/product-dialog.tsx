@@ -43,6 +43,8 @@ type FormState = {
   unit: string;
   costPrice: string;
   salePrice: string;
+  minPrice: string;
+  maxPrice: string;
   stock: string;
   lowStockAt: string;
   active: boolean;
@@ -55,6 +57,8 @@ const BLANK: FormState = {
   unit: "pcs",
   costPrice: "",
   salePrice: "",
+  minPrice: "",
+  maxPrice: "",
   stock: "0",
   lowStockAt: "5",
   active: true,
@@ -68,6 +72,8 @@ function toForm(product: Product): FormState {
     unit: product.unit,
     costPrice: String(product.costPrice),
     salePrice: String(product.salePrice),
+    minPrice: product.minPrice ? String(product.minPrice) : "",
+    maxPrice: product.maxPrice ? String(product.maxPrice) : "",
     stock: String(product.stock),
     lowStockAt: String(product.lowStockAt),
     active: product.active,
@@ -93,6 +99,22 @@ export function ProductDialog({
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
+  // Gentle nudges — the server enforces the hard rules.
+  const cost = Number(form.costPrice) || 0;
+  const sale = Number(form.salePrice) || 0;
+  const min = Number(form.minPrice) || 0;
+  const max = Number(form.maxPrice) || 0;
+  const priceWarning =
+    min && max && min > max
+      ? "Minimum is above the maximum."
+      : min && cost && min < cost
+        ? "Minimum is below the cost price — selling at it loses money."
+        : sale && min && sale < min
+          ? "The usual sale price is below the minimum."
+          : sale && max && sale > max
+            ? "The usual sale price is above the maximum."
+            : "";
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -104,6 +126,8 @@ export function ProductDialog({
         unit: form.unit || "pcs",
         costPrice: Number(form.costPrice) || 0,
         salePrice: Number(form.salePrice) || 0,
+        minPrice: Number(form.minPrice) || 0,
+        maxPrice: Number(form.maxPrice) || 0,
         stock: Number(form.stock) || 0,
         lowStockAt: Number(form.lowStockAt) || 0,
         active: form.active,
@@ -193,6 +217,42 @@ export function ProductDialog({
                 ))}
               </datalist>
             </div>
+          </div>
+
+          <div className="space-y-2 rounded-lg border p-3">
+            <Label>Price limits at the counter</Label>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="minPrice" className="text-muted-foreground text-xs">
+                  Never sell below
+                </Label>
+                <Input
+                  id="minPrice"
+                  inputMode="decimal"
+                  placeholder="No limit"
+                  value={form.minPrice}
+                  onChange={(e) => set("minPrice", e.target.value)}
+                  className="tabular-nums"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="maxPrice" className="text-muted-foreground text-xs">
+                  Never sell above
+                </Label>
+                <Input
+                  id="maxPrice"
+                  inputMode="decimal"
+                  placeholder="No limit"
+                  value={form.maxPrice}
+                  onChange={(e) => set("maxPrice", e.target.value)}
+                  className="tabular-nums"
+                />
+              </div>
+            </div>
+            <p className="text-muted-foreground text-xs">
+              The billing screen refuses a rate outside these. Leave blank for no limit.
+            </p>
+            {priceWarning ? <p className="text-xs text-amber-600">{priceWarning}</p> : null}
           </div>
 
           <p className="text-muted-foreground -mt-2 text-xs">

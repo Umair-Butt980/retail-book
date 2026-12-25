@@ -20,9 +20,9 @@ async function loadBillForEdit(id: string): Promise<EditableBill | null> {
   if (!sale) return null;
 
   const products = await Product.find({ _id: { $in: sale.items.map((i) => i.product) } })
-    .select("stock")
+    .select("stock minPrice maxPrice")
     .lean();
-  const stockById = new Map(products.map((p) => [String(p._id), p.stock]));
+  const byId = new Map(products.map((p) => [String(p._id), p]));
 
   return {
     id: String(sale._id),
@@ -31,14 +31,19 @@ async function loadBillForEdit(id: string): Promise<EditableBill | null> {
     paymentMethod: sale.paymentMethod as EditableBill["paymentMethod"],
     customerName: sale.customerName,
     customerPhone: sale.customerPhone,
-    items: sale.items.map((item) => ({
-      productId: String(item.product),
-      name: item.name,
-      unit: item.unit,
-      price: item.price,
-      qty: item.qty,
-      available: round2((stockById.get(String(item.product)) ?? 0) + item.qty),
-    })),
+    items: sale.items.map((item) => {
+      const product = byId.get(String(item.product));
+      return {
+        productId: String(item.product),
+        name: item.name,
+        unit: item.unit,
+        price: item.price,
+        qty: item.qty,
+        available: round2((product?.stock ?? 0) + item.qty),
+        minPrice: product?.minPrice ?? 0,
+        maxPrice: product?.maxPrice ?? 0,
+      };
+    }),
   };
 }
 

@@ -26,6 +26,8 @@ export type Product = {
   unit: string;
   costPrice: number;
   salePrice: number;
+  minPrice: number;
+  maxPrice: number;
   stock: number;
   lowStockAt: number;
   active: boolean;
