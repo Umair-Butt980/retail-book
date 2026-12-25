@@ -3,7 +3,17 @@
 import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { BookOpen, Banknote, MoreVertical, Pencil, Plus, Search, Trash2, Truck } from "lucide-react";
+import {
+  BookOpen,
+  Banknote,
+  MoreVertical,
+  PackageOpen,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Truck,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -34,6 +44,7 @@ export function VendorsScreen() {
   const { data, loading, error, reload } = useFetch<{
     vendors: VendorWithBalance[];
     totalPayable: number;
+    totalStockLeft: number;
   }>(`/api/vendors${qs({ search: debouncedSearch, includeInactive: 1 })}`);
 
   const [editing, setEditing] = useState<VendorWithBalance | null>(null);
@@ -44,8 +55,8 @@ export function VendorsScreen() {
   const vendors = data?.vendors ?? [];
   const refresh = () => void reload({ quiet: true });
 
-  const paidThisPeriod = round2(vendors.reduce((sum, v) => sum + v.payments, 0));
-  const totalPurchased = round2(vendors.reduce((sum, v) => sum + v.purchased, 0));
+  const totalPurchased = round2(vendors.reduce((sum, v) => sum + v.goods.purchased, 0));
+  const totalSold = round2(vendors.reduce((sum, v) => sum + v.goods.sold, 0));
 
   const rowActions = (vendor: VendorWithBalance) => (
     <DropdownMenu>
@@ -95,15 +106,21 @@ export function VendorsScreen() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard label="Vendors" value={String(vendors.filter((v) => v.active).length)} icon={Truck} />
+        <StatCard label="Goods purchased" value={money(totalPurchased)} />
+        <StatCard label="Of that, sold" value={money(totalSold)} tone="positive" />
+        <StatCard
+          label="Stock still left"
+          value={money(data?.totalStockLeft ?? 0)}
+          hint="At cost price"
+          icon={PackageOpen}
+        />
         <StatCard
           label="Total payable"
           value={money(data?.totalPayable ?? 0)}
           tone={(data?.totalPayable ?? 0) > 0 ? "warning" : "positive"}
         />
-        <StatCard label="Goods purchased" value={money(totalPurchased)} />
-        <StatCard label="Payments made" value={money(paidThisPeriod)} />
       </div>
 
       <div className="relative">
@@ -130,45 +147,61 @@ export function VendorsScreen() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Vendor</TableHead>
-                    <TableHead>Phone</TableHead>
-                    <TableHead className="text-right">Purchased</TableHead>
+                    <TableHead className="text-right">Goods bought</TableHead>
+                    <TableHead className="text-right">Sold</TableHead>
+                    <TableHead className="text-right">Stock left</TableHead>
                     <TableHead className="text-right">Paid</TableHead>
                     <TableHead className="text-right">Balance</TableHead>
                     <TableHead className="w-10" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {vendors.map((vendor) => (
-                    <TableRow key={vendor._id} className={cn(!vendor.active && "opacity-60")}>
-                      <TableCell>
-                        <Link href={`/vendors/${vendor._id}`} className="font-medium hover:underline">
-                          {vendor.name}
-                        </Link>
-                        {!vendor.active ? (
-                          <Badge variant="secondary" className="ml-2">
-                            archived
-                          </Badge>
-                        ) : null}
-                        {vendor.address ? (
-                          <p className="text-muted-foreground text-xs">{vendor.address}</p>
-                        ) : null}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground text-sm">{vendor.phone || "—"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{money(vendor.purchased)}</TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {money(vendor.payments + vendor.paidAtPurchase)}
-                      </TableCell>
-                      <TableCell
-                        className={cn(
-                          "text-right font-semibold tabular-nums",
-                          vendor.balance > 0 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground",
-                        )}
-                      >
-                        {money(vendor.balance)}
-                      </TableCell>
-                      <TableCell className="text-right">{rowActions(vendor)}</TableCell>
-                    </TableRow>
-                  ))}
+                  {vendors.map((vendor) => {
+                    const soldShare = vendor.goods.purchased
+                      ? Math.round((vendor.goods.sold / vendor.goods.purchased) * 100)
+                      : 0;
+                    return (
+                      <TableRow key={vendor._id} className={cn(!vendor.active && "opacity-60")}>
+                        <TableCell>
+                          <Link href={`/vendors/${vendor._id}`} className="font-medium hover:underline">
+                            {vendor.name}
+                          </Link>
+                          {!vendor.active ? (
+                            <Badge variant="secondary" className="ml-2">
+                              archived
+                            </Badge>
+                          ) : null}
+                          <p className="text-muted-foreground text-xs">
+                            {[vendor.phone, vendor.address].filter(Boolean).join(" · ") || "—"}
+                          </p>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {money(vendor.goods.purchased)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {money(vendor.goods.sold)}
+                          <span className="text-muted-foreground ml-1 text-xs">{soldShare}%</span>
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {money(vendor.goods.remaining)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {money(vendor.payments + vendor.paidAtPurchase)}
+                        </TableCell>
+                        <TableCell
+                          className={cn(
+                            "text-right font-semibold tabular-nums",
+                            vendor.balance > 0
+                              ? "text-amber-600 dark:text-amber-400"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {money(vendor.balance)}
+                        </TableCell>
+                        <TableCell className="text-right">{rowActions(vendor)}</TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>
@@ -188,6 +221,10 @@ export function VendorsScreen() {
                       )}
                     >
                       {money(vendor.balance)} outstanding
+                    </p>
+                    <p className="text-muted-foreground text-xs tabular-nums">
+                      Sold {money(vendor.goods.sold)} of {money(vendor.goods.purchased)} ·{" "}
+                      {money(vendor.goods.remaining)} left
                     </p>
                   </div>
                   {rowActions(vendor)}

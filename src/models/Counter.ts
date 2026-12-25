@@ -14,7 +14,7 @@ export async function nextSeq(key: string) {
   const doc = await Counter.findByIdAndUpdate(
     key,
     { $inc: { seq: 1 } },
-    { new: true, upsert: true, setDefaultsOnInsert: true },
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true },
   ).lean();
   return doc!.seq;
 }

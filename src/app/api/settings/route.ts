@@ -23,7 +23,7 @@ export const PATCH = route(
     const doc = await Settings.findByIdAndUpdate(
       "shop",
       { ...data, _id: "shop" },
-      { new: true, upsert: true, setDefaultsOnInsert: true },
+      { returnDocument: "after", upsert: true, setDefaultsOnInsert: true },
     ).lean();
 
     return ok({

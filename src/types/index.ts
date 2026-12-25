@@ -55,11 +55,24 @@ export type Vendor = {
   createdAt: string;
 };
 
+export type VendorGoodsFlow = {
+  /** Cost value of everything bought from this vendor. */
+  purchased: number;
+  /** Cost value of that stock which has since been sold. */
+  sold: number;
+  /** Cost value still on the shelf. */
+  remaining: number;
+  /** What those sold goods fetched at the till. */
+  revenue: number;
+  profit: number;
+};
+
 export type VendorWithBalance = Vendor & {
   purchased: number;
   paidAtPurchase: number;
   payments: number;
   balance: number;
+  goods: VendorGoodsFlow;
 };
 
 export type SaleItem = {

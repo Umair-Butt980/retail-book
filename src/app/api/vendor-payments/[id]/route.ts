@@ -16,7 +16,7 @@ export const PATCH = route<Ctx>(
     const payment = await VendorPayment.findByIdAndUpdate(
       id,
       { ...data, vendorName: vendor.name, date: data.date ?? new Date() },
-      { new: true },
+      { returnDocument: "after" },
     );
     if (!payment) notFound("Payment");
 

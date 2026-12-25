@@ -100,42 +100,55 @@ async function seedDemo() {
   const vendors = await Vendor.insertMany(SAMPLE_VENDORS);
   console.log(`✓ ${products.length} products and ${vendors.length} vendors added`);
 
-  // A credit purchase and a part-payment against it.
-  const purchaseItems = products.slice(0, 4).map((p) => ({
-    product: p._id,
-    name: p.name,
-    unit: p.unit,
-    qty: 10,
-    costPrice: p.costPrice,
-    amount: round2(p.costPrice * 10),
-  }));
-  const purchaseTotal = round2(purchaseItems.reduce((s, i) => s + i.amount, 0));
-  const purchase = await Purchase.create({
-    vendor: vendors[0]._id,
-    vendorName: vendors[0].name,
-    invoiceNo: "WS-1042",
-    date: daysAgo(6),
-    items: purchaseItems,
-    total: purchaseTotal,
-    paidAmount: round2(purchaseTotal * 0.4),
-    note: "Weekly stock",
-    ...by,
-  });
-  await StockMovement.insertMany(
-    purchaseItems.map((i) => ({
-      product: i.product,
-      productName: i.name,
-      change: i.qty,
-      balanceAfter: 0,
-      reason: "purchase",
-      refModel: "Purchase",
-      refId: purchase._id,
-      date: purchase.date,
+  // One credit purchase per vendor, each supplying a different slice of the
+  // range, with enough quantity that some is still unsold at the end.
+  const supplyRuns = [
+    { vendor: vendors[0], invoiceNo: "WS-1042", slice: [0, 4] as const, qty: 30, paidShare: 0.4, daysBack: 10 },
+    { vendor: vendors[1], invoiceNo: "DS-308", slice: [4, 6] as const, qty: 40, paidShare: 1, daysBack: 8 },
+    { vendor: vendors[2], invoiceNo: "ST-771", slice: [6, 10] as const, qty: 25, paidShare: 0.25, daysBack: 5 },
+  ];
+
+  for (const run of supplyRuns) {
+    const items = products.slice(run.slice[0], run.slice[1]).map((p) => ({
+      product: p._id,
+      name: p.name,
+      unit: p.unit,
+      qty: run.qty,
+      costPrice: p.costPrice,
+      amount: round2(p.costPrice * run.qty),
+    }));
+    const total = round2(items.reduce((s, i) => s + i.amount, 0));
+
+    const purchase = await Purchase.create({
+      vendor: run.vendor._id,
+      vendorName: run.vendor.name,
+      invoiceNo: run.invoiceNo,
+      date: daysAgo(run.daysBack),
+      items,
+      total,
+      paidAmount: round2(total * run.paidShare),
+      note: "Stock run",
       ...by,
-    })),
-  );
-  for (const item of purchaseItems) {
-    await Product.updateOne({ _id: item.product }, { $inc: { stock: item.qty } });
+    });
+
+    for (const item of items) {
+      const updated = await Product.findByIdAndUpdate(
+        item.product,
+        { $inc: { stock: item.qty } },
+        { returnDocument: "after" },
+      );
+      await StockMovement.create({
+        product: item.product,
+        productName: item.name,
+        change: item.qty,
+        balanceAfter: updated?.stock ?? item.qty,
+        reason: "purchase",
+        refModel: "Purchase",
+        refId: purchase._id,
+        date: purchase.date,
+        ...by,
+      });
+    }
   }
 
   await VendorPayment.create({

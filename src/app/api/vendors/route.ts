@@ -1,7 +1,7 @@
 import { route, ok, parseBody } from "@/lib/api";
 import { vendorSchema } from "@/lib/validators";
 import { Vendor } from "@/models/Vendor";
-import { vendorTotals } from "@/lib/vendors";
+import { vendorGoodsFlow, vendorTotals } from "@/lib/vendors";
 import { searchRegex } from "@/lib/query";
 import { round2 } from "@/lib/format";
 
@@ -18,12 +18,22 @@ export const GET = route(
     })
       .sort({ name: 1 })
       .lean();
-    const totals = await vendorTotals(new Map(vendors.map((v) => [String(v._id), v.openingBalance])));
 
-    const rows = vendors.map((v) => ({ ...v, ...totals.get(String(v._id))! }));
+    const ids = vendors.map((v) => String(v._id));
+    const [totals, goods] = await Promise.all([
+      vendorTotals(new Map(vendors.map((v) => [String(v._id), v.openingBalance]))),
+      vendorGoodsFlow(ids),
+    ]);
+
+    const rows = vendors.map((v) => ({
+      ...v,
+      ...totals.get(String(v._id))!,
+      goods: goods.get(String(v._id))!,
+    }));
     const payable = round2(rows.reduce((sum, r) => sum + r.balance, 0));
+    const stockLeft = round2(rows.reduce((sum, r) => sum + r.goods.remaining, 0));
 
-    return ok({ vendors: rows, totalPayable: payable });
+    return ok({ vendors: rows, totalPayable: payable, totalStockLeft: stockLeft });
   },
   { roles: ["admin"] },
 );

@@ -1,5 +1,6 @@
 import { route, ok, notFound } from "@/lib/api";
 import { Vendor } from "@/models/Vendor";
+import { vendorGoodsFlow } from "@/lib/vendors";
 import { Purchase } from "@/models/Purchase";
 import { VendorPayment } from "@/models/VendorPayment";
 import { round2 } from "@/lib/format";
@@ -96,6 +97,8 @@ export const GET = route<Ctx>(
       return { ...row, balance };
     });
 
+    const goods = (await vendorGoodsFlow([id])).get(id)!;
+
     const summary = {
       purchased: round2(purchases.reduce((s, p) => s + p.total, 0)),
       paid: round2(
@@ -104,7 +107,7 @@ export const GET = route<Ctx>(
       balance,
     };
 
-    return ok({ vendor, entries, summary });
+    return ok({ vendor, entries, summary, goods });
   },
   { roles: ["admin"] },
 );

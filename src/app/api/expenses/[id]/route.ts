@@ -8,7 +8,7 @@ export const PATCH = route<Ctx>(
   async ({ ctx, req }) => {
     const { id } = await ctx.params;
     const data = await parseBody(req, expenseUpdateSchema);
-    const expense = await Expense.findByIdAndUpdate(id, data, { new: true });
+    const expense = await Expense.findByIdAndUpdate(id, data, { returnDocument: "after" });
     if (!expense) notFound("Expense");
     return ok({ expense });
   },

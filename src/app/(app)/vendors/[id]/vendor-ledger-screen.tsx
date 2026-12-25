@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Banknote, Download, Printer } from "lucide-react";
+import { ArrowLeft, Banknote, Download, PackageOpen, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader, PageShell } from "@/components/shared/page-header";
@@ -15,13 +15,14 @@ import { formatDate, money } from "@/lib/format";
 import { downloadVendorLedgerPdf } from "@/lib/pdf";
 import { ShopLogo, useShop } from "@/components/shop-provider";
 import { cn } from "@/lib/utils";
-import type { LedgerEntry, Vendor, VendorWithBalance } from "@/types";
+import type { LedgerEntry, Vendor, VendorGoodsFlow, VendorWithBalance } from "@/types";
 import { PaymentDialog } from "../payment-dialog";
 
 type LedgerResponse = {
   vendor: Vendor;
   entries: LedgerEntry[];
   summary: { purchased: number; paid: number; balance: number };
+  goods: VendorGoodsFlow;
 };
 
 export function VendorLedgerScreen({ vendorId }: { vendorId: string }) {
@@ -47,7 +48,7 @@ export function VendorLedgerScreen({ vendorId }: { vendorId: string }) {
   }
   if (!data) return null;
 
-  const { vendor, entries, summary } = data;
+  const { vendor, entries, summary, goods } = data;
 
   return (
     <PageShell>
@@ -90,6 +91,49 @@ export function VendorLedgerScreen({ vendorId }: { vendorId: string }) {
           tone={summary.balance > 0 ? "warning" : "positive"}
         />
       </div>
+
+      {/* How much of this vendor's stock has actually moved */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Their goods</CardTitle>
+          <CardDescription>
+            How much of what you bought from {vendor.name} has sold, and what is still on the shelf.
+            Values are at cost price.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Bought" value={money(goods.purchased)} />
+            <StatCard label="Sold" value={money(goods.sold)} tone="positive" />
+            <StatCard label="Still in stock" value={money(goods.remaining)} icon={PackageOpen} />
+            <StatCard
+              label="Earned on the sold goods"
+              value={money(goods.revenue)}
+              hint={`Profit ${money(goods.profit)}`}
+              tone={goods.profit >= 0 ? "positive" : "negative"}
+            />
+          </div>
+
+          {goods.purchased > 0 ? (
+            <div>
+              <div className="bg-muted flex h-2.5 overflow-hidden rounded-full">
+                <div
+                  className="bg-emerald-500"
+                  style={{ width: `${Math.min((goods.sold / goods.purchased) * 100, 100)}%` }}
+                />
+              </div>
+              <p className="text-muted-foreground mt-2 text-xs">
+                {money(goods.sold)} of {money(goods.purchased)} sold —{" "}
+                <strong className="text-foreground">{money(goods.remaining)} still to sell</strong>
+              </p>
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              No purchases recorded for this vendor yet.
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Print-only header so a printed statement identifies itself */}
       <div className="hidden print:mb-4 print:block">
