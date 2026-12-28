@@ -1,24 +1,55 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { MoreVertical, Package, Pencil, Plus, Search, Trash2, TrendingUp } from "lucide-react";
+import {
+  ArchiveRestore,
+  MoreVertical,
+  Package,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  TrendingUp,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { PageHeader, PageShell } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { ConfirmDialog } from "@/components/shared/confirm-button";
-import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/states";
+import {
+  EmptyState,
+  ErrorState,
+  TableSkeleton,
+} from "@/components/shared/states";
+import {
+  ArchivedNotice,
+  StatusFilter,
+  type ArchiveStatus,
+} from "@/components/shared/status-filter";
 import { useDebounced, useFetch } from "@/hooks/use-fetch";
 import { api, qs } from "@/lib/client";
 import { money, qty as formatQty, round2 } from "@/lib/format";
@@ -31,14 +62,18 @@ export function InventoryScreen({ isAdmin }: { isAdmin: boolean }) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [onlyLow, setOnlyLow] = useState(false);
+  const [status, setStatus] = useState<ArchiveStatus>("active");
   const debouncedSearch = useDebounced(search, 250);
 
-  const { data, loading, error, reload } = useFetch<{ products: Product[]; categories: string[] }>(
+  const { data, loading, error, reload } = useFetch<{
+    products: Product[];
+    categories: string[];
+  }>(
     `/api/products${qs({
       search: debouncedSearch,
       category,
       lowStock: onlyLow ? 1 : undefined,
-      includeInactive: 1,
+      status,
       limit: 500,
     })}`,
   );
@@ -52,19 +87,39 @@ export function InventoryScreen({ isAdmin }: { isAdmin: boolean }) {
 
   const summary = useMemo(() => {
     const active = products.filter((p) => p.active);
+    const archived = products.filter((p) => !p.active).length;
     return {
       count: active.length,
       lowStock: active.filter((p) => p.stock <= p.lowStockAt).length,
-      stockCost: round2(active.reduce((sum, p) => sum + p.stock * p.costPrice, 0)),
-      stockRetail: round2(active.reduce((sum, p) => sum + p.stock * p.salePrice, 0)),
+      stockCost: round2(
+        active.reduce((sum, p) => sum + p.stock * p.costPrice, 0),
+      ),
+      stockRetail: round2(
+        active.reduce((sum, p) => sum + p.stock * p.salePrice, 0),
+      ),
+      archived,
     };
   }, [products]);
 
+  async function restore(product: Product) {
+    await api(`/api/products/${product._id}`, {
+      method: "PATCH",
+      json: { active: true },
+    });
+    toast.success(`${product.name} is back in use`);
+    void reload({ quiet: true });
+  }
+
   async function remove(product: Product) {
-    const result = await api<{ archived?: boolean }>(`/api/products/${product._id}`, { method: "DELETE" });
+    const result = await api<{ archived?: boolean }>(
+      `/api/products/${product._id}`,
+      { method: "DELETE" },
+    );
     void reload({ quiet: true });
     if (result.archived) {
-      toast.info(`${product.name} has sales history, so it was archived instead of deleted`);
+      toast.info(
+        `${product.name} has sales history, so it was archived instead of deleted`,
+      );
     }
   }
 
@@ -81,7 +136,11 @@ export function InventoryScreen({ isAdmin }: { isAdmin: boolean }) {
   const rowActions = (product: Product) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`Actions for ${product.name}`}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Actions for ${product.name}`}
+        >
           <MoreVertical className="size-4" />
         </Button>
       </DropdownMenuTrigger>
@@ -92,8 +151,15 @@ export function InventoryScreen({ isAdmin }: { isAdmin: boolean }) {
         <DropdownMenuItem onSelect={() => setAdjusting(product)}>
           <TrendingUp className="size-4" /> Adjust stock
         </DropdownMenuItem>
-        {isAdmin ? (
-          <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(product)}>
+        {!product.active ? (
+          <DropdownMenuItem onSelect={() => void restore(product)}>
+            <ArchiveRestore className="size-4" /> Restore
+          </DropdownMenuItem>
+        ) : isAdmin ? (
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => setDeleting(product)}
+          >
             <Trash2 className="size-4" /> Delete
           </DropdownMenuItem>
         ) : null}
@@ -114,7 +180,11 @@ export function InventoryScreen({ isAdmin }: { isAdmin: boolean }) {
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Products" value={String(summary.count)} icon={Package} />
+        <StatCard
+          label="Products"
+          value={String(summary.count)}
+          icon={Package}
+        />
         <StatCard
           label="Low stock"
           value={String(summary.lowStock)}
@@ -122,7 +192,15 @@ export function InventoryScreen({ isAdmin }: { isAdmin: boolean }) {
           hint="At or below alert level"
         />
         <StatCard label="Stock value (cost)" value={money(summary.stockCost)} />
-        <StatCard label="Stock value (retail)" value={money(summary.stockRetail)} />
+        <StatCard
+          label="Stock value (retail)"
+          value={money(summary.stockRetail)}
+          hint={
+            status === "active" && summary.archived
+              ? undefined
+              : `${summary.archived} archived`
+          }
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -148,10 +226,16 @@ export function InventoryScreen({ isAdmin }: { isAdmin: boolean }) {
             ))}
           </SelectContent>
         </Select>
-        <Button variant={onlyLow ? "default" : "outline"} onClick={() => setOnlyLow((v) => !v)}>
+        <Button
+          variant={onlyLow ? "default" : "outline"}
+          onClick={() => setOnlyLow((v) => !v)}
+        >
           Low stock only
         </Button>
+        <StatusFilter value={status} onChange={setStatus} />
       </div>
+
+      {status !== "active" ? <ArchivedNotice what="products" /> : null}
 
       <Card className="overflow-hidden py-0">
         {loading && !data ? (
@@ -159,7 +243,16 @@ export function InventoryScreen({ isAdmin }: { isAdmin: boolean }) {
         ) : error ? (
           <ErrorState message={error} />
         ) : products.length === 0 ? (
-          <EmptyState title="No products yet" hint="Add your first product to start billing." />
+          <EmptyState
+            title={
+              status === "archived" ? "Nothing archived" : "No products yet"
+            }
+            hint={
+              status === "archived"
+                ? "Products that appear on bills are archived here instead of being deleted."
+                : "Add your first product to start billing."
+            }
+          />
         ) : (
           <>
             {/* Table on desktop */}
@@ -178,11 +271,18 @@ export function InventoryScreen({ isAdmin }: { isAdmin: boolean }) {
                 </TableHeader>
                 <TableBody>
                   {products.map((product) => {
-                    const margin = round2(product.salePrice - product.costPrice);
-                    const marginPct = product.salePrice ? Math.round((margin / product.salePrice) * 100) : 0;
+                    const margin = round2(
+                      product.salePrice - product.costPrice,
+                    );
+                    const marginPct = product.salePrice
+                      ? Math.round((margin / product.salePrice) * 100)
+                      : 0;
                     const low = product.stock <= product.lowStockAt;
                     return (
-                      <TableRow key={product._id} className={cn(!product.active && "opacity-60")}>
+                      <TableRow
+                        key={product._id}
+                        className={cn(!product.active && "opacity-60")}
+                      >
                         <TableCell>
                           <div className="font-medium">{product.name}</div>
                           <div className="text-muted-foreground text-xs">
@@ -193,11 +293,17 @@ export function InventoryScreen({ isAdmin }: { isAdmin: boolean }) {
                         <TableCell>
                           <Badge variant="secondary">{product.category}</Badge>
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">{money(product.costPrice)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{money(product.salePrice)}</TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {money(product.costPrice)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {money(product.salePrice)}
+                        </TableCell>
                         <TableCell className="text-right tabular-nums">
                           {money(margin)}
-                          <span className="text-muted-foreground ml-1 text-xs">{marginPct}%</span>
+                          <span className="text-muted-foreground ml-1 text-xs">
+                            {marginPct}%
+                          </span>
                         </TableCell>
                         <TableCell
                           className={cn(
@@ -211,7 +317,9 @@ export function InventoryScreen({ isAdmin }: { isAdmin: boolean }) {
                         >
                           {formatQty(product.stock, product.unit)}
                         </TableCell>
-                        <TableCell className="text-right">{rowActions(product)}</TableCell>
+                        <TableCell className="text-right">
+                          {rowActions(product)}
+                        </TableCell>
                       </TableRow>
                     );
                   })}
@@ -226,7 +334,12 @@ export function InventoryScreen({ isAdmin }: { isAdmin: boolean }) {
                 return (
                   <li key={product._id} className="flex items-start gap-2 p-3">
                     <div className="min-w-0 flex-1">
-                      <p className={cn("truncate font-medium", !product.active && "opacity-60")}>
+                      <p
+                        className={cn(
+                          "truncate font-medium",
+                          !product.active && "opacity-60",
+                        )}
+                      >
                         {product.name}
                       </p>
                       <p className="text-muted-foreground text-xs">
@@ -234,12 +347,19 @@ export function InventoryScreen({ isAdmin }: { isAdmin: boolean }) {
                       </p>
                       <p className="mt-1 text-sm tabular-nums">
                         {money(product.salePrice)}
-                        <span className="text-muted-foreground"> · cost {money(product.costPrice)}</span>
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · cost {money(product.costPrice)}
+                        </span>
                       </p>
                       <p
                         className={cn(
                           "text-xs font-medium tabular-nums",
-                          product.stock <= 0 ? "text-red-600" : low ? "text-amber-600" : "text-muted-foreground",
+                          product.stock <= 0
+                            ? "text-red-600"
+                            : low
+                              ? "text-amber-600"
+                              : "text-muted-foreground",
                         )}
                       >
                         {formatQty(product.stock, product.unit)} in stock

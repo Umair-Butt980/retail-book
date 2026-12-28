@@ -3,20 +3,24 @@ import { productSchema } from "@/lib/validators";
 import { Product } from "@/models/Product";
 import { StockMovement } from "@/models/StockMovement";
 import { pageLimit, searchRegex } from "@/lib/query";
+import { archiveFilter, archiveStatus } from "@/lib/archive";
 
 export const GET = route(async ({ req }) => {
   const url = new URL(req.url);
   const search = url.searchParams.get("search")?.trim();
   const category = url.searchParams.get("category")?.trim();
   const lowStock = url.searchParams.get("lowStock") === "1";
-  const includeInactive = url.searchParams.get("includeInactive") === "1";
+  // `includeInactive=1` is the old spelling of status=all.
+  const status = url.searchParams.get("includeInactive") === "1"
+    ? "all"
+    : archiveStatus(url.searchParams.get("status"));
   const limit = pageLimit(url.searchParams.get("limit"), 200);
 
   const rx = search ? searchRegex(search) : null;
 
   const [products, categories] = await Promise.all([
     Product.find({
-      ...(includeInactive ? {} : { active: true }),
+      ...archiveFilter(status),
       ...(category && category !== "all" ? { category } : {}),
       ...(lowStock ? { $expr: { $lte: ["$stock", "$lowStockAt"] } } : {}),
       ...(rx ? { $or: [{ name: rx }, { sku: rx }, { category: rx }] } : {}),

@@ -3,18 +3,21 @@ import { vendorSchema } from "@/lib/validators";
 import { Vendor } from "@/models/Vendor";
 import { vendorGoodsFlow, vendorTotals } from "@/lib/vendors";
 import { dateRange, searchRegex } from "@/lib/query";
+import { archiveFilter, archiveStatus } from "@/lib/archive";
 import { round2 } from "@/lib/format";
 
 export const GET = route(
   async ({ req }) => {
     const url = new URL(req.url);
     const search = url.searchParams.get("search")?.trim();
-    const includeInactive = url.searchParams.get("includeInactive") === "1";
+    const status = url.searchParams.get("includeInactive") === "1"
+      ? "all"
+      : archiveStatus(url.searchParams.get("status"));
     const rx = search ? searchRegex(search) : null;
     const range = dateRange(url.searchParams.get("from"), url.searchParams.get("to"));
 
     const vendors = await Vendor.find({
-      ...(includeInactive ? {} : { active: true }),
+      ...archiveFilter(status),
       ...(rx ? { $or: [{ name: rx }, { phone: rx }] } : {}),
     })
       .sort({ name: 1 })

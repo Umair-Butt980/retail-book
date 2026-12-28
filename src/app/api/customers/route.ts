@@ -3,6 +3,7 @@ import { customerSchema } from "@/lib/validators";
 import { Customer } from "@/models/Customer";
 import { customerTotals } from "@/lib/customers";
 import { searchRegex } from "@/lib/query";
+import { archiveFilter, archiveStatus } from "@/lib/archive";
 import { round2 } from "@/lib/format";
 
 export const GET = route(
@@ -11,11 +12,13 @@ export const GET = route(
     const search = url.searchParams.get("search")?.trim();
     // "credit" = has taken goods on credit; "cash" = always paid at the counter.
     const type = url.searchParams.get("type") ?? "all";
-    const includeInactive = url.searchParams.get("includeInactive") === "1";
+    const status = url.searchParams.get("includeInactive") === "1"
+      ? "all"
+      : archiveStatus(url.searchParams.get("status"));
     const rx = search ? searchRegex(search) : null;
 
     const customers = await Customer.find({
-      ...(includeInactive ? {} : { active: true }),
+      ...archiveFilter(status),
       ...(rx ? { $or: [{ name: rx }, { phone: rx }] } : {}),
     })
       .sort({ name: 1 })

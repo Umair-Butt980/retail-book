@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
+  ArchiveRestore,
   BookOpen,
   HandCoins,
   MoreVertical,
@@ -17,7 +18,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,7 +35,16 @@ import {
 import { PageHeader, PageShell } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { ConfirmDialog } from "@/components/shared/confirm-button";
-import { EmptyState, ErrorState, TableSkeleton } from "@/components/shared/states";
+import {
+  EmptyState,
+  ErrorState,
+  TableSkeleton,
+} from "@/components/shared/states";
+import {
+  ArchivedNotice,
+  StatusFilter,
+  type ArchiveStatus,
+} from "@/components/shared/status-filter";
 import { useDebounced, useFetch } from "@/hooks/use-fetch";
 import { api, qs } from "@/lib/client";
 import { formatDate, money } from "@/lib/format";
@@ -58,10 +75,11 @@ type Response = {
 export function CustomersScreen() {
   const [search, setSearch] = useState("");
   const [type, setType] = useState<(typeof FILTERS)[number]["key"]>("all");
+  const [status, setStatus] = useState<ArchiveStatus>("active");
   const debouncedSearch = useDebounced(search, 250);
 
   const { data, loading, error, reload } = useFetch<Response>(
-    `/api/customers${qs({ search: debouncedSearch, type, includeInactive: 1 })}`,
+    `/api/customers${qs({ search: debouncedSearch, type, status })}`,
   );
 
   const [editing, setEditing] = useState<CustomerWithTotals | null>(null);
@@ -73,10 +91,23 @@ export function CustomersScreen() {
   const summary = data?.summary;
   const refresh = () => void reload({ quiet: true });
 
+  async function restore(customer: CustomerWithTotals) {
+    await api(`/api/customers/${customer._id}`, {
+      method: "PATCH",
+      json: { active: true },
+    });
+    toast.success(`${customer.name} is back in use`);
+    refresh();
+  }
+
   const rowActions = (customer: CustomerWithTotals) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`Actions for ${customer.name}`}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Actions for ${customer.name}`}
+        >
           <MoreVertical className="size-4" />
         </Button>
       </DropdownMenuTrigger>
@@ -99,9 +130,18 @@ export function CustomersScreen() {
         >
           <Pencil className="size-4" /> Edit
         </DropdownMenuItem>
-        <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(customer)}>
-          <Trash2 className="size-4" /> Delete
-        </DropdownMenuItem>
+        {customer.active ? (
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => setDeleting(customer)}
+          >
+            <Trash2 className="size-4" /> Delete
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem onSelect={() => void restore(customer)}>
+            <ArchiveRestore className="size-4" /> Restore
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -134,10 +174,21 @@ export function CustomersScreen() {
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <StatCard label="Customers" value={String(summary?.count ?? 0)} icon={Users} />
+        <StatCard
+          label="Customers"
+          value={String(summary?.count ?? 0)}
+          icon={Users}
+        />
         <StatCard label="Total billed" value={money(summary?.billed ?? 0)} />
-        <StatCard label="Taken on credit" value={money(summary?.onCredit ?? 0)} />
-        <StatCard label="Payments received" value={money(summary?.received ?? 0)} tone="positive" />
+        <StatCard
+          label="Taken on credit"
+          value={money(summary?.onCredit ?? 0)}
+        />
+        <StatCard
+          label="Payments received"
+          value={money(summary?.received ?? 0)}
+          tone="positive"
+        />
         <StatCard
           label="Still owed to you"
           value={money(summary?.outstanding ?? 0)}
@@ -157,6 +208,7 @@ export function CustomersScreen() {
             className="pl-9"
           />
         </div>
+        <StatusFilter value={status} onChange={setStatus} />
         <div className="flex gap-1">
           {FILTERS.map((filter) => (
             <Button
@@ -171,6 +223,8 @@ export function CustomersScreen() {
         </div>
       </div>
 
+      {status !== "active" ? <ArchivedNotice what="customers" /> : null}
+
       <Card className="overflow-hidden py-0">
         {loading && !data ? (
           <TableSkeleton rows={5} cols={5} />
@@ -178,8 +232,14 @@ export function CustomersScreen() {
           <ErrorState message={error} />
         ) : customers.length === 0 ? (
           <EmptyState
-            title="No customers here"
-            hint="Customers are added automatically when you put a name or phone on a bill."
+            title={
+              status === "archived" ? "Nothing archived" : "No customers here"
+            }
+            hint={
+              status === "archived"
+                ? "Customers with bills are archived here instead of being deleted."
+                : "Customers are added automatically when you put a name or phone on a bill."
+            }
           />
         ) : (
           <>
@@ -199,9 +259,15 @@ export function CustomersScreen() {
                 </TableHeader>
                 <TableBody>
                   {customers.map((customer) => (
-                    <TableRow key={customer._id} className={cn(!customer.active && "opacity-60")}>
+                    <TableRow
+                      key={customer._id}
+                      className={cn(!customer.active && "opacity-60")}
+                    >
                       <TableCell>
-                        <Link href={`/customers/${customer._id}`} className="font-medium hover:underline">
+                        <Link
+                          href={`/customers/${customer._id}`}
+                          className="font-medium hover:underline"
+                        >
                           {customer.name}
                         </Link>
                         {!customer.active ? (
@@ -211,16 +277,22 @@ export function CustomersScreen() {
                         ) : null}
                         <p className="text-muted-foreground text-xs">
                           {customer.phone || "No phone"}
-                          {customer.lastPurchase ? ` · last ${formatDate(customer.lastPurchase)}` : ""}
+                          {customer.lastPurchase
+                            ? ` · last ${formatDate(customer.lastPurchase)}`
+                            : ""}
                         </p>
                       </TableCell>
                       <TableCell>{payLabel(customer)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{customer.bills}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {customer.bills}
+                      </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {money(customer.totalBilled)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {customer.creditBilled ? money(customer.creditBilled) : "—"}
+                        {customer.creditBilled
+                          ? money(customer.creditBilled)
+                          : "—"}
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-emerald-600 dark:text-emerald-400">
                         {customer.received ? money(customer.received) : "—"}
@@ -238,7 +310,11 @@ export function CustomersScreen() {
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
                           {customer.balance > 0 ? (
-                            <Button size="sm" variant="outline" onClick={() => setReceiving(customer)}>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setReceiving(customer)}
+                            >
                               <HandCoins className="size-4" /> Receive
                             </Button>
                           ) : null}
@@ -256,11 +332,15 @@ export function CustomersScreen() {
                 <li key={customer._id} className="p-3">
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
-                      <Link href={`/customers/${customer._id}`} className="font-medium hover:underline">
+                      <Link
+                        href={`/customers/${customer._id}`}
+                        className="font-medium hover:underline"
+                      >
                         {customer.name}
                       </Link>
                       <p className="text-muted-foreground text-xs">
-                        {customer.phone || "No phone"} · {customer.bills} bill(s)
+                        {customer.phone || "No phone"} · {customer.bills}{" "}
+                        bill(s)
                       </p>
                       <div className="mt-1">{payLabel(customer)}</div>
                       <p
@@ -315,11 +395,17 @@ export function CustomersScreen() {
         description="Customers with bills are archived instead, so their invoices stay intact. Anyone still owing money cannot be removed."
         onConfirm={async () => {
           if (!deleting) return;
-          const result = await api<{ archived?: boolean }>(`/api/customers/${deleting._id}`, {
-            method: "DELETE",
-          });
+          const result = await api<{ archived?: boolean }>(
+            `/api/customers/${deleting._id}`,
+            {
+              method: "DELETE",
+            },
+          );
           refresh();
-          if (result.archived) toast.info(`${deleting.name} has bills, so it was archived instead`);
+          if (result.archived)
+            toast.info(
+              `${deleting.name} has bills, so it was archived instead`,
+            );
         }}
         successMessage="Customer removed"
       />
