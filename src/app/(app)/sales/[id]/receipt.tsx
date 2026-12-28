@@ -20,8 +20,11 @@ function billDate(value: string) {
   });
 }
 
-/** Blank ruled rows so a short bill still fills the page. */
-const MIN_ROWS = 10;
+/**
+ * Blank ruled rows so a short bill still fills the page. A full A5 sheet holds
+ * around 30 rows at this size, so a long bill needs no padding at all.
+ */
+const MIN_ROWS = 12;
 
 export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
   const shop = useShop();
@@ -73,14 +76,14 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
       </div>
 
       {/* The printable bill — A5 */}
-      <div className="bill-sheet bg-white p-5 text-black shadow-sm print:p-0 print:shadow-none">
+      <div className="bill-sheet bg-white p-4 text-black shadow-sm print:p-0 print:shadow-none">
         <div className="text-center">
-          <h1 className="text-xl font-bold tracking-tight uppercase">
+          <h1 className="text-lg font-bold tracking-tight uppercase">
             {shop.name}
           </h1>
         </div>
 
-        <div className="mt-3 space-y-0.5 text-[12px]">
+        <div className="mt-2 space-y-0.5 text-[11px]">
           <div className="flex justify-between gap-4">
             <span>
               <strong>Bill No :</strong> {sale.billNo}
@@ -100,7 +103,7 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
           </div>
         </div>
 
-        <table className="bill-table mt-2 w-full border-collapse text-[12px]">
+        <table className="bill-table mt-1.5 w-full border-collapse text-[10px]">
           <thead>
             <tr>
               <th className="w-10">S.No.</th>
@@ -172,15 +175,15 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
           </tfoot>
         </table>
 
-        <p className="mt-2 text-[11px] leading-snug">
+        <p className="mt-1.5 text-[10px] leading-snug">
           <strong>Amount In Words:</strong> {amountInWords(sale.total)}
         </p>
 
         {sale.note ? (
-          <p className="mt-1 text-[11px]">Note: {sale.note}</p>
+          <p className="mt-1 text-[10px]">Note: {sale.note}</p>
         ) : null}
 
-        <div className="mt-6 flex items-end justify-between gap-6 text-[11px]">
+        <div className="mt-4 flex items-end justify-between gap-6 text-[10px]">
           <div className="leading-snug font-semibold">
             {addressLines.map((line) => (
               <p key={line}>{line}</p>
@@ -189,11 +192,11 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
           </div>
           <div className="flex shrink-0 gap-6 text-center">
             <div>
-              <div className="h-5 w-24 border-b border-black" />
+              <div className="h-4 w-24 border-b border-black" />
               <p className="mt-0.5">Checked By</p>
             </div>
             <div>
-              <div className="h-5 w-28 border-b border-black" />
+              <div className="h-4 w-28 border-b border-black" />
               <p className="mt-0.5">Receiver Signature</p>
             </div>
           </div>
@@ -201,7 +204,7 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
 
         {/* Closing line, set apart at the very bottom of the bill */}
         {shop.billFooter ? (
-          <p className="mt-10 text-center text-[12px] font-medium">
+          <p className="mt-8 text-center text-[11px] font-medium">
             {shop.billFooter}
           </p>
         ) : null}

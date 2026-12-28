@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CornerDownLeft, Loader2, Plus, Search, Trash2, X } from "lucide-react";
@@ -9,7 +9,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useDebounced, useFetch } from "@/hooks/use-fetch";
 import { api, errorMessage, qs } from "@/lib/client";
 import { money, round2 } from "@/lib/format";
@@ -46,6 +52,9 @@ export type EditableBill = {
   }[];
 };
 
+/** Keeps a reserved number with the tab, so refreshing doesn't burn another. */
+const RESERVED_KEY = "retail-book:reserved-bill-no";
+
 export function PosScreen({
   editBill,
   isAdmin,
@@ -54,6 +63,41 @@ export function PosScreen({
   isAdmin: boolean;
 }) {
   const router = useRouter();
+
+  // The bill's number is claimed as soon as the screen opens, so two tills
+  // writing at once can never land on the same one.
+  const [billNo, setBillNo] = useState<string | null>(editBill?.billNo ?? null);
+
+  useEffect(() => {
+    if (editBill) return;
+    let cancelled = false;
+
+    async function claim() {
+      const held = sessionStorage.getItem(RESERVED_KEY);
+      if (held) {
+        if (!cancelled) setBillNo(held);
+        return;
+      }
+      try {
+        const { billNo: next } = await api<{ billNo: string }>(
+          "/api/sales/reserve",
+          {
+            method: "POST",
+          },
+        );
+        if (cancelled) return;
+        sessionStorage.setItem(RESERVED_KEY, next);
+        setBillNo(next);
+      } catch {
+        // Not fatal — the server allocates a number when the bill is saved.
+      }
+    }
+
+    void claim();
+    return () => {
+      cancelled = true;
+    };
+  }, [editBill]);
 
   // --- item picker -------------------------------------------------------
   const [search, setSearch] = useState("");
@@ -84,16 +128,24 @@ export function PosScreen({
       minPrice: item.minPrice,
     })),
   );
-  const [discount, setDiscount] = useState(editBill?.discount ? String(editBill.discount) : "");
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "bank" | "credit">(
-    editBill?.paymentMethod ?? "cash",
+  const [discount, setDiscount] = useState(
+    editBill?.discount ? String(editBill.discount) : "",
   );
-  const [customerName, setCustomerName] = useState(editBill?.customerName ?? "");
-  const [customerPhone, setCustomerPhone] = useState(editBill?.customerPhone ?? "");
+  const [paymentMethod, setPaymentMethod] = useState<
+    "cash" | "card" | "bank" | "credit"
+  >(editBill?.paymentMethod ?? "cash");
+  const [customerName, setCustomerName] = useState(
+    editBill?.customerName ?? "",
+  );
+  const [customerPhone, setCustomerPhone] = useState(
+    editBill?.customerPhone ?? "",
+  );
   const [saving, setSaving] = useState(false);
 
   const totals = useMemo(() => {
-    const subTotal = round2(cart.reduce((sum, line) => sum + line.price * line.qty, 0));
+    const subTotal = round2(
+      cart.reduce((sum, line) => sum + line.price * line.qty, 0),
+    );
     const off = Math.min(Math.max(Number(discount) || 0, 0), subTotal);
     return { subTotal, discount: off, total: round2(subTotal - off) };
   }, [cart, discount]);
@@ -104,7 +156,10 @@ export function PosScreen({
    * The same rule the server enforces, applied as the rate is typed so the
    * counter hears about it before saving.
    */
-  function priceError(product: { name: string; minPrice: number }, price: number): string | null {
+  function priceError(
+    product: { name: string; minPrice: number },
+    price: number,
+  ): string | null {
     if (product.minPrice > 0 && price < product.minPrice) {
       return `${product.name} cannot be sold below ${money(product.minPrice)}`;
     }
@@ -154,7 +209,8 @@ export function PosScreen({
       return;
     }
 
-    const already = cart.find((line) => line.productId === picked._id)?.qty ?? 0;
+    const already =
+      cart.find((line) => line.productId === picked._id)?.qty ?? 0;
     if (already + qty > picked.stock) {
       toast.warning(
         `Only ${picked.stock} ${picked.unit} of ${picked.name} in stock${already ? ` (${already} already on this bill)` : ""}`,
@@ -167,13 +223,17 @@ export function PosScreen({
       const existing = current.find((line) => line.productId === picked._id);
       if (existing && existing.price === price) {
         return current.map((line) =>
-          line.productId === picked._id ? { ...line, qty: round2(line.qty + qty) } : line,
+          line.productId === picked._id
+            ? { ...line, qty: round2(line.qty + qty) }
+            : line,
         );
       }
       if (existing) {
         // Same product at a different rate replaces the old line's rate.
         return current.map((line) =>
-          line.productId === picked._id ? { ...line, qty: round2(line.qty + qty), price } : line,
+          line.productId === picked._id
+            ? { ...line, qty: round2(line.qty + qty), price }
+            : line,
         );
       }
       return [
@@ -194,11 +254,17 @@ export function PosScreen({
   }
 
   function updateLine(productId: string, patch: Partial<CartLine>) {
-    setCart((current) => current.map((line) => (line.productId === productId ? { ...line, ...patch } : line)));
+    setCart((current) =>
+      current.map((line) =>
+        line.productId === productId ? { ...line, ...patch } : line,
+      ),
+    );
   }
 
   function removeLine(productId: string) {
-    setCart((current) => current.filter((line) => line.productId !== productId));
+    setCart((current) =>
+      current.filter((line) => line.productId !== productId),
+    );
   }
 
   function resetBill() {
@@ -218,7 +284,11 @@ export function PosScreen({
     setSaving(true);
     try {
       const payload = {
-        items: cart.map((line) => ({ product: line.productId, qty: line.qty, price: line.price })),
+        items: cart.map((line) => ({
+          product: line.productId,
+          qty: line.qty,
+          price: line.price,
+        })),
         discount: totals.discount,
         paymentMethod,
         customerName,
@@ -226,9 +296,14 @@ export function PosScreen({
       };
 
       const { sale } = editBill
-        ? await api<{ sale: Sale }>(`/api/sales/${editBill.id}`, { method: "PATCH", json: payload })
+        ? await api<{ sale: Sale }>(`/api/sales/${editBill.id}`, {
+            method: "PATCH",
+            json: payload,
+          })
         : await api<{ sale: Sale }>("/api/sales", { json: payload });
 
+      // The number has been used up; the next bill claims a fresh one.
+      sessionStorage.removeItem(RESERVED_KEY);
       toast.success(`Bill ${sale.billNo} ${editBill ? "updated" : "saved"}`);
       resetBill();
       router.push(`/sales/${sale._id}?print=1`);
@@ -261,9 +336,14 @@ export function PosScreen({
         {editBill ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-900 dark:bg-amber-950">
             <span>
-              Editing bill <strong>{editBill.billNo}</strong> — stock is corrected when you save.
+              Editing bill <strong>{editBill.billNo}</strong> — stock is
+              corrected when you save.
             </span>
-            <Button variant="ghost" size="sm" onClick={() => router.push(`/sales/${editBill.id}`)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => router.push(`/sales/${editBill.id}`)}
+            >
               Cancel
             </Button>
           </div>
@@ -273,7 +353,10 @@ export function PosScreen({
         <div className="bg-background rounded-xl border p-3">
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_7rem_8rem_auto]">
             <div className="relative min-w-0">
-              <Label htmlFor="pos-search" className="text-muted-foreground mb-1 text-xs">
+              <Label
+                htmlFor="pos-search"
+                className="text-muted-foreground mb-1 text-xs"
+              >
                 Item
               </Label>
               <Search className="text-muted-foreground pointer-events-none absolute top-[34px] left-3 size-4" />
@@ -306,7 +389,9 @@ export function PosScreen({
               {showResults ? (
                 <div className="bg-popover absolute top-[76px] right-0 left-0 z-30 max-h-72 overflow-y-auto rounded-lg border shadow-lg">
                   {results.length === 0 ? (
-                    <p className="text-muted-foreground p-3 text-sm">No item found.</p>
+                    <p className="text-muted-foreground p-3 text-sm">
+                      No item found.
+                    </p>
                   ) : (
                     results.map((product, index) => (
                       <button
@@ -321,8 +406,12 @@ export function PosScreen({
                           product.stock <= 0 && "cursor-not-allowed opacity-50",
                         )}
                       >
-                        <span className="min-w-0 flex-1 truncate">{product.name}</span>
-                        <span className="shrink-0 tabular-nums">{money(product.salePrice)}</span>
+                        <span className="min-w-0 flex-1 truncate">
+                          {product.name}
+                        </span>
+                        <span className="shrink-0 tabular-nums">
+                          {money(product.salePrice)}
+                        </span>
                         <span
                           className={cn(
                             "w-24 shrink-0 text-right text-xs tabular-nums",
@@ -333,7 +422,9 @@ export function PosScreen({
                                 : "text-muted-foreground",
                           )}
                         >
-                          {product.stock <= 0 ? "Out of stock" : `${product.stock} ${product.unit}`}
+                          {product.stock <= 0
+                            ? "Out of stock"
+                            : `${product.stock} ${product.unit}`}
                         </span>
                       </button>
                     ))
@@ -343,7 +434,10 @@ export function PosScreen({
             </div>
 
             <div>
-              <Label htmlFor="pos-qty" className="text-muted-foreground mb-1 text-xs">
+              <Label
+                htmlFor="pos-qty"
+                className="text-muted-foreground mb-1 text-xs"
+              >
                 Quantity
               </Label>
               <Input
@@ -363,7 +457,10 @@ export function PosScreen({
             </div>
 
             <div>
-              <Label htmlFor="pos-rate" className="text-muted-foreground mb-1 text-xs">
+              <Label
+                htmlFor="pos-rate"
+                className="text-muted-foreground mb-1 text-xs"
+              >
                 Rate
               </Label>
               <Input
@@ -382,13 +479,18 @@ export function PosScreen({
                 }}
                 className={cn(
                   "h-11 text-right text-base tabular-nums",
-                  !isAdmin && "bg-muted text-muted-foreground cursor-not-allowed",
+                  !isAdmin &&
+                    "bg-muted text-muted-foreground cursor-not-allowed",
                 )}
               />
             </div>
 
             <div className="flex items-end">
-              <Button onClick={addToBill} className="h-11 w-full sm:w-auto" disabled={!picked}>
+              <Button
+                onClick={addToBill}
+                className="h-11 w-full sm:w-auto"
+                disabled={!picked}
+              >
                 <Plus className="size-4" /> Add
               </Button>
             </div>
@@ -396,8 +498,8 @@ export function PosScreen({
 
           <p className="text-muted-foreground mt-2 flex items-center gap-1 text-xs">
             <CornerDownLeft className="size-3" />
-            Type the item, <strong>Enter</strong> to pick it, type the quantity, <strong>Enter</strong> to
-            add.
+            Type the item, <strong>Enter</strong> to pick it, type the quantity,{" "}
+            <strong>Enter</strong> to add.
           </p>
         </div>
 
@@ -409,22 +511,31 @@ export function PosScreen({
                 <th className="w-12 px-3 py-2 font-semibold">S.No.</th>
                 <th className="px-3 py-2 font-semibold">Item Description</th>
                 <th className="w-32 px-3 py-2 text-right font-semibold">Qty</th>
-                <th className="w-32 px-3 py-2 text-right font-semibold">Rate</th>
-                <th className="w-32 px-3 py-2 text-right font-semibold">Amount</th>
+                <th className="w-32 px-3 py-2 text-right font-semibold">
+                  Rate
+                </th>
+                <th className="w-32 px-3 py-2 text-right font-semibold">
+                  Amount
+                </th>
                 <th className="w-10 px-2" />
               </tr>
             </thead>
             <tbody>
               {cart.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-muted-foreground px-3 py-12 text-center text-sm">
+                  <td
+                    colSpan={6}
+                    className="text-muted-foreground px-3 py-12 text-center text-sm"
+                  >
                     No items yet. Search above to start the bill.
                   </td>
                 </tr>
               ) : (
                 cart.map((line, index) => (
                   <tr key={line.productId} className="border-t">
-                    <td className="text-muted-foreground px-3 py-2 tabular-nums">{index + 1}</td>
+                    <td className="text-muted-foreground px-3 py-2 tabular-nums">
+                      {index + 1}
+                    </td>
                     <td className="px-3 py-2">
                       <span className="font-medium">{line.name}</span>
                       <span className="text-muted-foreground ml-2 text-xs">
@@ -436,11 +547,15 @@ export function PosScreen({
                         inputMode="decimal"
                         value={line.qty}
                         onChange={(e) =>
-                          updateLine(line.productId, { qty: Math.max(Number(e.target.value) || 0, 0) })
+                          updateLine(line.productId, {
+                            qty: Math.max(Number(e.target.value) || 0, 0),
+                          })
                         }
                         onBlur={() => {
                           if (line.qty > line.stock) {
-                            toast.warning(`Only ${line.stock} ${line.unit} in stock`);
+                            toast.warning(
+                              `Only ${line.stock} ${line.unit} in stock`,
+                            );
                             updateLine(line.productId, { qty: line.stock });
                           }
                         }}
@@ -453,21 +568,28 @@ export function PosScreen({
                           inputMode="decimal"
                           value={line.price}
                           onChange={(e) =>
-                            updateLine(line.productId, { price: Math.max(Number(e.target.value) || 0, 0) })
+                            updateLine(line.productId, {
+                              price: Math.max(Number(e.target.value) || 0, 0),
+                            })
                           }
                           onBlur={() => {
                             const bad = priceError(line, line.price);
                             if (!bad) return;
                             toast.error(bad);
-                            updateLine(line.productId, { price: line.minPrice });
+                            updateLine(line.productId, {
+                              price: line.minPrice,
+                            });
                           }}
                           className={cn(
                             "h-9 text-right tabular-nums",
-                            priceError(line, line.price) && "border-red-500 text-red-600",
+                            priceError(line, line.price) &&
+                              "border-red-500 text-red-600",
                           )}
                         />
                       ) : (
-                        <p className="py-2 text-right tabular-nums">{money(line.price)}</p>
+                        <p className="py-2 text-right tabular-nums">
+                          {money(line.price)}
+                        </p>
                       )}
                     </td>
                     <td className="px-3 py-2 text-right font-medium tabular-nums">
@@ -489,10 +611,15 @@ export function PosScreen({
             {cart.length > 0 ? (
               <tfoot className="bg-muted/50 border-t-2">
                 <tr>
-                  <td colSpan={2} className="px-3 py-2 text-right font-semibold">
+                  <td
+                    colSpan={2}
+                    className="px-3 py-2 text-right font-semibold"
+                  >
                     Total :
                   </td>
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums">{totalQty}</td>
+                  <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                    {totalQty}
+                  </td>
                   <td />
                   <td className="px-3 py-2 text-right font-semibold tabular-nums">
                     {money(totals.subTotal)}
@@ -507,7 +634,12 @@ export function PosScreen({
 
       {/* Checkout */}
       <aside className="bg-background w-full shrink-0 self-start rounded-xl border p-4 lg:sticky lg:top-6 lg:w-80">
-        <h2 className="font-semibold">Finish bill</h2>
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="font-semibold">Finish bill</h2>
+          <span className="text-muted-foreground text-sm tabular-nums">
+            {billNo ? `Bill No ${billNo}` : "…"}
+          </span>
+        </div>
 
         <div className="mt-3 grid grid-cols-2 gap-2">
           <div className="space-y-1">
@@ -550,7 +682,10 @@ export function PosScreen({
           </div>
           <div className="space-y-1">
             <Label className="text-xs">Payment</Label>
-            <Select value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as typeof paymentMethod)}>
+            <Select
+              value={paymentMethod}
+              onValueChange={(v) => setPaymentMethod(v as typeof paymentMethod)}
+            >
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -564,7 +699,9 @@ export function PosScreen({
           </div>
         </div>
 
-        {paymentMethod === "credit" && !customerName.trim() && !customerPhone.trim() ? (
+        {paymentMethod === "credit" &&
+        !customerName.trim() &&
+        !customerPhone.trim() ? (
           <p className="mt-2 text-xs text-amber-600">
             Add a name or phone so this credit can be tracked.
           </p>
@@ -605,7 +742,12 @@ export function PosScreen({
           >
             <Trash2 className="size-4" />
           </Button>
-          <Button size="lg" onClick={saveBill} disabled={!cart.length || saving} className="flex-1">
+          <Button
+            size="lg"
+            onClick={saveBill}
+            disabled={!cart.length || saving}
+            className="flex-1"
+          >
             {saving ? <Loader2 className="size-4 animate-spin" /> : null}
             {saving ? "Saving…" : editBill ? "Update & print" : "Save & print"}
           </Button>

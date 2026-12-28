@@ -70,6 +70,8 @@ const lineItem = z.object({
 });
 
 export const saleSchema = z.object({
+  /** Number reserved when the bill was opened; re-allocated if already used. */
+  billNo: z.string().trim().max(20).optional(),
   items: z.array(lineItem).min(1, "Add at least one item to the bill"),
   discount: money.default(0),
   paymentMethod: z.enum(["cash", "card", "bank", "credit"]).default("cash"),

@@ -54,8 +54,11 @@ export const POST = route(async ({ req, user }) => {
   // A named bill belongs to a customer record, so credit can be tracked.
   const customer = await findOrCreateCustomer(data.customerName, data.customerPhone);
 
+  // Use the number this till reserved, unless something else already took it.
+  const reserved = data.billNo && !(await Sale.exists({ billNo: data.billNo })) ? data.billNo : null;
+
   const sale = await Sale.create({
-    billNo: await nextBillNo(),
+    billNo: reserved ?? (await nextBillNo()),
     date: data.date ?? new Date(),
     items,
     subTotal,
