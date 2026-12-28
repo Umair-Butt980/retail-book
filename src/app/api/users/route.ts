@@ -5,7 +5,11 @@ import { User } from "@/models/User";
 
 export const GET = route(
   async () => {
-    const users = await User.find().select("-passwordHash").sort({ createdAt: 1 }).lean();
+    // The owner's hidden account never appears in the shop's staff list.
+    const users = await User.find({ hidden: { $ne: true } })
+      .select("-passwordHash")
+      .sort({ createdAt: 1 })
+      .lean();
     return ok({ users });
   },
   { roles: ["admin"] },

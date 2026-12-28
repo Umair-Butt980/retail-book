@@ -9,7 +9,8 @@
     "lint": "eslint",
     "seed": "tsx --env-file=.env.local scripts/seed.ts",
     "typecheck": "tsc --noEmit",
-    "backfill:customers": "tsx --env-file=.env.local scripts/backfill-customers.ts"
+    "backfill:customers": "tsx --env-file=.env.local scripts/backfill-customers.ts",
+    "superadmin": "tsx --env-file=.env.local scripts/create-superadmin.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

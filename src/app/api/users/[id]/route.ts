@@ -5,10 +5,23 @@ import { User } from "@/models/User";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** Refuses to leave the shop without a working admin login. */
+/**
+ * Refuses to leave the shop without a working admin login. The owner's hidden
+ * account doesn't count — the shop still needs an admin of its own.
+ */
 async function assertAnotherActiveAdminExists(excludeId: string) {
-  const count = await User.countDocuments({ role: "admin", active: true, _id: { $ne: excludeId } });
+  const count = await User.countDocuments({
+    role: "admin",
+    active: true,
+    hidden: { $ne: true },
+    _id: { $ne: excludeId },
+  });
   if (count === 0) throw new HttpError(422, "There must always be at least one active admin");
+}
+
+/** Hidden accounts are invisible to the staff screens, including by id. */
+function assertVisible(user: { hidden?: boolean | null }) {
+  if (user.hidden) throw new HttpError(404, "User not found");
 }
 
 export const PATCH = route<Ctx>(
@@ -18,6 +31,7 @@ export const PATCH = route<Ctx>(
 
     const user = await User.findById(id);
     if (!user) notFound("User");
+    assertVisible(user);
 
     const losingAdmin =
       (data.role && data.role !== "admin" && user.role === "admin") ||
@@ -42,6 +56,7 @@ export const DELETE = route<Ctx>(
 
     const user = await User.findById(id);
     if (!user) notFound("User");
+    assertVisible(user);
     if (user.role === "admin") await assertAnotherActiveAdminExists(id);
 
     await user.deleteOne();

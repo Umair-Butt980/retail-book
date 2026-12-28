@@ -43,6 +43,11 @@ and bill footer from Settings → Shop. The logo is the shop's initials in a bad
 in the header and on every bill. The shop name is also printed as a diagonal
 watermark behind each bill.
 
+**The owner's own account** — a hidden super admin, created only from the
+command line (`npm run superadmin`). It has full admin rights but never appears
+in the Staff screen, and the staff endpoints answer "not found" for it even by
+id, so the shop's own admins cannot see, edit or delete it.
+
 **Two roles** — `admin` sees everything. `employee` can only record inventory,
 make sales and print bills; the rest is blocked in both the UI and the API.
 
@@ -109,6 +114,7 @@ Currency stays in the environment, since a shop does not change the money it tak
 | `npm run dev` | Development server |
 | `npm run build` / `npm start` | Production build and serve |
 | `npm run seed` | Create the admin login (`-- --demo` adds sample data) |
+| `npm run superadmin` | Create/reset the owner's hidden super-admin account |
 | `npm run typecheck` | TypeScript, no emit |
 | `npm run lint` | ESLint |
 
