@@ -92,12 +92,13 @@ export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
 
   const body: (string | number)[][] = sale.items.map((item, index) => [
     index + 1,
+    (item.sku || "—").toUpperCase(),
     item.name.toUpperCase(),
     item.qty,
     money(item.price, false),
     money(item.amount, false),
   ]);
-  for (let i = 0; i < blankRows; i += 1) body.push(["", "", "", "", ""]);
+  for (let i = 0; i < blankRows; i += 1) body.push(["", "", "", "", "", ""]);
 
   // Labels sit hard against the figures they belong to.
   const label = (text: string) => ({
@@ -106,8 +107,16 @@ export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
   });
   const foot: unknown[][] = [];
   if (sale.discount > 0) {
-    foot.push(["", label("Sub Total :"), "", "", money(sale.subTotal, false)]);
     foot.push([
+      "",
+      "",
+      label("Sub Total :"),
+      "",
+      "",
+      money(sale.subTotal, false),
+    ]);
+    foot.push([
+      "",
       "",
       label("Discount :"),
       "",
@@ -115,12 +124,12 @@ export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
       `- ${money(sale.discount, false)}`,
     ]);
   }
-  foot.push(["", label("Total :"), totalQty, "", money(sale.total, false)]);
+  foot.push(["", "", label("Total :"), totalQty, "", money(sale.total, false)]);
 
   autoTable(doc, {
     startY: 34,
     margin: { left: margin, right: margin },
-    head: [["S.No.", "Item Description", "Qty", "Rate", "Amount"]],
+    head: [["S.No.", "Code", "Item Description", "Qty", "Rate", "Amount"]],
     body,
     // autoTable accepts cell objects here; the array type is looser than its own.
     foot: foot as never,
@@ -140,11 +149,12 @@ export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
     },
     footStyles: { fillColor: [255, 255, 255], textColor: 0, fontStyle: "bold" },
     columnStyles: {
-      0: { cellWidth: 10, halign: "center" },
-      1: { cellWidth: "auto" },
-      2: { cellWidth: 13, halign: "right" },
-      3: { cellWidth: 18, halign: "right" },
-      4: { cellWidth: 22, halign: "right" },
+      0: { cellWidth: 9, halign: "center" },
+      1: { cellWidth: 20 },
+      2: { cellWidth: "auto" },
+      3: { cellWidth: 11, halign: "right" },
+      4: { cellWidth: 16, halign: "right" },
+      5: { cellWidth: 20, halign: "right" },
     },
   });
 

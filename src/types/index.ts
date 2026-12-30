@@ -126,6 +126,7 @@ export type CustomerBill = {
 export type SaleItem = {
   product: string;
   name: string;
+  sku: string;
   unit: string;
   qty: number;
   price: number;

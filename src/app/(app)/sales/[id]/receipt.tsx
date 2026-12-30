@@ -107,6 +107,7 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
           <thead>
             <tr>
               <th className="w-10">S.No.</th>
+              <th className="w-20 text-left">Code</th>
               <th className="text-left">Item Description</th>
               <th className="w-14">Qty</th>
               <th className="w-20">Rate</th>
@@ -117,6 +118,7 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
             {sale.items.map((item, index) => (
               <tr key={`${item.product}-${index}`}>
                 <td className="text-center">{index + 1}</td>
+                <td className="text-left uppercase">{item.sku || "—"}</td>
                 <td className="text-left uppercase">{item.name}</td>
                 <td className="text-right tabular-nums">
                   {formatQty(item.qty)}
@@ -136,6 +138,7 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
                 <td />
                 <td />
                 <td />
+                <td />
               </tr>
             ))}
           </tbody>
@@ -143,7 +146,7 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
             {sale.discount > 0 ? (
               <>
                 <tr>
-                  <td colSpan={4} className="text-right font-medium">
+                  <td colSpan={5} className="text-right font-medium">
                     Sub Total :
                   </td>
                   <td className="text-right tabular-nums">
@@ -151,7 +154,7 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
                   </td>
                 </tr>
                 <tr>
-                  <td colSpan={4} className="text-right font-medium">
+                  <td colSpan={5} className="text-right font-medium">
                     Discount :
                   </td>
                   <td className="text-right tabular-nums">
@@ -161,7 +164,7 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
               </>
             ) : null}
             <tr className="bill-total">
-              <td colSpan={2} className="text-right font-bold">
+              <td colSpan={3} className="text-right font-bold">
                 Total :
               </td>
               <td className="text-right font-bold tabular-nums">

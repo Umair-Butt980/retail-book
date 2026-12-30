@@ -10,6 +10,7 @@ export type RawItem = { product: string; qty: number; price?: number; costPrice?
 export type SaleLine = {
   product: Types.ObjectId;
   name: string;
+  sku: string;
   unit: string;
   qty: number;
   price: number;
@@ -71,6 +72,7 @@ export async function buildSaleLines(rawItems: RawItem[]) {
     return {
       product: product._id,
       name: product.name,
+      sku: product.sku ?? "",
       unit: product.unit,
       qty,
       price,

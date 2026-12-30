@@ -12,14 +12,19 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { money } from "@/lib/format";
 import type { Product } from "@/types";
 
 /**
- * Searchable product dropdown. When `onCreate` is given, the list ends with an
- * "Add new product" row so stock can be created without leaving the form.
+ * Searchable product dropdown. When `onCreate` is given, the list starts with
+ * an "Add new product" row so stock can be created without leaving the form —
+ * kept at the top so it stays in reach however long the catalogue gets.
  */
 export function ProductPicker({
   products,
@@ -50,44 +55,33 @@ export function ProductPicker({
           aria-expanded={open}
           className="w-full justify-between font-normal"
         >
-          <span className={cn("truncate", !selected && "text-muted-foreground")}>
+          <span
+            className={cn("truncate", !selected && "text-muted-foreground")}
+          >
             {selected ? selected.name : placeholder}
           </span>
           <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+      <PopoverContent
+        className="w-[--radix-popover-trigger-width] p-0"
+        align="start"
+      >
         <Command>
           <CommandInput placeholder="Search products…" />
           <CommandList>
             <CommandEmpty>
-              <p className="text-muted-foreground px-2 py-3 text-sm">No product found.</p>
+              <p className="text-muted-foreground px-2 py-3 text-sm">
+                No product found.
+              </p>
             </CommandEmpty>
-            <CommandGroup>
-              {products.map((product) => (
-                <CommandItem
-                  key={product._id}
-                  value={`${product.name} ${product.sku}`}
-                  onSelect={() => {
-                    onSelect(product);
-                    setOpen(false);
-                  }}
-                >
-                  <Check className={cn("size-4", product._id === value ? "opacity-100" : "opacity-0")} />
-                  <span className="min-w-0 flex-1 truncate">{product.name}</span>
-                  <span className="text-muted-foreground text-xs tabular-nums">
-                    {money(product.costPrice)}
-                  </span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
 
+            {/* Kept at the top so it is reachable without scrolling a long list. */}
             {onCreate ? (
               <>
-                <CommandSeparator />
                 <CommandGroup>
                   <CommandItem
-                    // Keeps this row visible whatever has been typed.
+                    // Stays visible whatever has been typed into the search.
                     value="__create__ add new product"
                     onSelect={() => {
                       setOpen(false);
@@ -98,8 +92,35 @@ export function ProductPicker({
                     <span className="font-medium">Add new product</span>
                   </CommandItem>
                 </CommandGroup>
+                <CommandSeparator />
               </>
             ) : null}
+
+            <CommandGroup>
+              {products.map((product) => (
+                <CommandItem
+                  key={product._id}
+                  value={`${product.name} ${product.sku}`}
+                  onSelect={() => {
+                    onSelect(product);
+                    setOpen(false);
+                  }}
+                >
+                  <Check
+                    className={cn(
+                      "size-4",
+                      product._id === value ? "opacity-100" : "opacity-0",
+                    )}
+                  />
+                  <span className="min-w-0 flex-1 truncate">
+                    {product.name}
+                  </span>
+                  <span className="text-muted-foreground text-xs tabular-nums">
+                    {money(product.costPrice)}
+                  </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
           </CommandList>
         </Command>
       </PopoverContent>

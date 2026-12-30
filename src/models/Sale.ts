@@ -4,6 +4,8 @@ const SaleItemSchema = new Schema(
   {
     product: { type: Schema.Types.ObjectId, ref: "Product", required: true },
     name: { type: String, required: true },
+    /** Frozen with the name, so a later code change doesn't rewrite old bills. */
+    sku: { type: String, default: "" },
     unit: { type: String, default: "pcs" },
     qty: { type: Number, required: true, min: 0.001 },
     price: { type: Number, required: true, min: 0 },
