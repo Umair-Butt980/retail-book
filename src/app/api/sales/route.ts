@@ -13,7 +13,10 @@ export const GET = route(async ({ req, user }) => {
   const mine = url.searchParams.get("mine") === "1";
   const limit = pageLimit(url.searchParams.get("limit"));
 
-  const range = dateRange(url.searchParams.get("from"), url.searchParams.get("to"));
+  const range = dateRange(
+    url.searchParams.get("from"),
+    url.searchParams.get("to"),
+  );
   const rx = search ? searchRegex(search) : null;
   // Employees only ever need their own counter's bills.
   const ownOnly = mine || user.role !== "admin";
@@ -22,7 +25,14 @@ export const GET = route(async ({ req, user }) => {
     ...(range ? { date: range } : {}),
     ...(ownOnly ? { createdBy: user.id } : {}),
     ...(rx
-      ? { $or: [{ billNo: rx }, { customerName: rx }, { customerPhone: rx }, { "items.name": rx }] }
+      ? {
+          $or: [
+            { billNo: rx },
+            { customerName: rx },
+            { customerPhone: rx },
+            { "items.name": rx },
+          ],
+        }
       : {}),
   })
     .sort({ date: -1, _id: -1 })
@@ -43,19 +53,21 @@ export const GET = route(async ({ req, user }) => {
 
 export const POST = route(async ({ req, user }) => {
   const data = await parseBody(req, saleSchema);
-  // Only the owner sets prices; an employee's bill always uses the shelf price.
-  const requested =
-    user.role === "admin"
-      ? data.items
-      : data.items.map((item) => ({ product: item.product, qty: item.qty }));
-  const items = await buildSaleLines(requested, user.role !== "admin");
+  // Anyone may set a rate; only the counter is held to the product's floor.
+  const items = await buildSaleLines(data.items, user.role !== "admin");
   const { subTotal, total, profit } = saleTotals(items, data.discount);
 
   // A named bill belongs to a customer record, so credit can be tracked.
-  const customer = await findOrCreateCustomer(data.customerName, data.customerPhone);
+  const customer = await findOrCreateCustomer(
+    data.customerName,
+    data.customerPhone,
+  );
 
   // Use the number this till reserved, unless something else already took it.
-  const reserved = data.billNo && !(await Sale.exists({ billNo: data.billNo })) ? data.billNo : null;
+  const reserved =
+    data.billNo && !(await Sale.exists({ billNo: data.billNo }))
+      ? data.billNo
+      : null;
 
   const sale = await Sale.create({
     billNo: reserved ?? (await nextBillNo()),
@@ -77,7 +89,14 @@ export const POST = route(async ({ req, user }) => {
   try {
     await applyStockChanges(
       items.map((i) => ({ product: i.product, change: -i.qty })),
-      { reason: "sale", refModel: "Sale", refId: sale._id, note: sale.billNo, user, date: sale.date },
+      {
+        reason: "sale",
+        refModel: "Sale",
+        refId: sale._id,
+        note: sale.billNo,
+        user,
+        date: sale.date,
+      },
     );
   } catch (err) {
     // Stock could not be taken out (oversold) — don't leave a dangling bill.

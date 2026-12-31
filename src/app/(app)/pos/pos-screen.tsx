@@ -157,12 +157,13 @@ export function PosScreen({
 
   /**
    * The same rule the server enforces, applied as the rate is typed so the
-   * counter hears about it before saving.
+   * counter hears about it before saving. The owner isn't held to the floor.
    */
   function priceError(
     product: { name: string; minPrice: number },
     price: number,
   ): string | null {
+    if (isAdmin) return null;
     if (product.minPrice > 0 && price < product.minPrice) {
       return `${product.name} cannot be sold below ${money(product.minPrice)}`;
     }
@@ -479,8 +480,11 @@ export function PosScreen({
                 inputMode="decimal"
                 value={rateInput}
                 placeholder={picked ? String(picked.salePrice) : "—"}
-                readOnly={!isAdmin}
-                title={isAdmin ? undefined : "Only the owner can change a rate"}
+                title={
+                  picked && !isAdmin && picked.minPrice > 0
+                    ? `Cannot go below ${money(picked.minPrice)}`
+                    : undefined
+                }
                 onChange={(e) => setRateInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
@@ -490,8 +494,9 @@ export function PosScreen({
                 }}
                 className={cn(
                   "h-11 text-right text-base tabular-nums",
-                  !isAdmin &&
-                    "bg-muted text-muted-foreground cursor-not-allowed",
+                  picked &&
+                    priceError(picked, Number(rateInput) || 0) &&
+                    "border-red-500 text-red-600",
                 )}
               />
             </div>
@@ -576,34 +581,27 @@ export function PosScreen({
                       />
                     </td>
                     <td className="px-3 py-2">
-                      {isAdmin ? (
-                        <Input
-                          inputMode="decimal"
-                          value={line.price}
-                          onChange={(e) =>
-                            updateLine(line.productId, {
-                              price: Math.max(Number(e.target.value) || 0, 0),
-                            })
-                          }
-                          onBlur={() => {
-                            const bad = priceError(line, line.price);
-                            if (!bad) return;
-                            toast.error(bad);
-                            updateLine(line.productId, {
-                              price: line.minPrice,
-                            });
-                          }}
-                          className={cn(
-                            "h-9 text-right tabular-nums",
-                            priceError(line, line.price) &&
-                              "border-red-500 text-red-600",
-                          )}
-                        />
-                      ) : (
-                        <p className="py-2 text-right tabular-nums">
-                          {money(line.price)}
-                        </p>
-                      )}
+                      <Input
+                        inputMode="decimal"
+                        value={line.price}
+                        onChange={(e) =>
+                          updateLine(line.productId, {
+                            price: Math.max(Number(e.target.value) || 0, 0),
+                          })
+                        }
+                        onBlur={() => {
+                          const bad = priceError(line, line.price);
+                          if (!bad) return;
+                          // Snap back to the lowest this one may be sold at.
+                          toast.error(bad);
+                          updateLine(line.productId, { price: line.minPrice });
+                        }}
+                        className={cn(
+                          "h-9 text-right tabular-nums",
+                          priceError(line, line.price) &&
+                            "border-red-500 text-red-600",
+                        )}
+                      />
                     </td>
                     <td className="px-3 py-2 text-right font-medium tabular-nums">
                       {money(line.price * line.qty)}
@@ -771,7 +769,7 @@ export function PosScreen({
             <Badge variant="secondary" className="w-full justify-center">
               {picked.name} selected — enter quantity
             </Badge>
-            {picked.minPrice > 0 ? (
+            {!isAdmin && picked.minPrice > 0 ? (
               <p className="text-muted-foreground text-center text-xs">
                 Minimum rate {money(picked.minPrice)}
               </p>
