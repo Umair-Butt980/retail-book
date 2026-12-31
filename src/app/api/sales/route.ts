@@ -48,7 +48,7 @@ export const POST = route(async ({ req, user }) => {
     user.role === "admin"
       ? data.items
       : data.items.map((item) => ({ product: item.product, qty: item.qty }));
-  const items = await buildSaleLines(requested);
+  const items = await buildSaleLines(requested, user.role !== "admin");
   const { subTotal, total, profit } = saleTotals(items, data.discount);
 
   // A named bill belongs to a customer record, so credit can be tracked.

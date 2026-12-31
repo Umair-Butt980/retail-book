@@ -29,7 +29,8 @@ export const PATCH = route<Ctx>(
     );
 
     try {
-      const items = await buildSaleLines(data.items);
+      // Editing a bill is admin-only, so the floor price does not apply.
+      const items = await buildSaleLines(data.items, false);
       const { subTotal, total, profit } = saleTotals(items, data.discount);
 
       await applyStockChanges(

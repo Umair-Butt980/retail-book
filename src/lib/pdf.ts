@@ -129,7 +129,7 @@ export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
   autoTable(doc, {
     startY: 34,
     margin: { left: margin, right: margin },
-    head: [["S.No.", "Code", "Item Description", "Qty", "Rate", "Amount"]],
+    head: [["Sr.", "Item Code", "Item Description", "Quantity", "Rate", "Amount"]],
     body,
     // autoTable accepts cell objects here; the array type is looser than its own.
     foot: foot as never,

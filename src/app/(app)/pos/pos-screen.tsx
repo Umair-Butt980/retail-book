@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useDebounced, useFetch } from "@/hooks/use-fetch";
+import { ProductDialog } from "../inventory/product-dialog";
 import { api, errorMessage, qs } from "@/lib/client";
 import { money, round2 } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -110,9 +111,10 @@ export function PosScreen({
   const searchRef = useRef<HTMLInputElement>(null);
   const qtyRef = useRef<HTMLInputElement>(null);
 
-  const { data } = useFetch<{ products: Product[]; categories: string[] }>(
-    `/api/products${qs({ search: debouncedSearch, limit: 50 })}`,
-  );
+  const { data, reload: reloadProducts } = useFetch<{
+    products: Product[];
+    categories: string[];
+  }>(`/api/products${qs({ search: debouncedSearch, limit: 50 })}`);
   const results = data?.products ?? [];
   const showResults = search.trim().length > 0 && !picked;
 
@@ -141,6 +143,7 @@ export function PosScreen({
     editBill?.customerPhone ?? "",
   );
   const [saving, setSaving] = useState(false);
+  const [creatingProduct, setCreatingProduct] = useState(false);
 
   const totals = useMemo(() => {
     const subTotal = round2(
@@ -388,6 +391,14 @@ export function PosScreen({
 
               {showResults ? (
                 <div className="bg-popover absolute top-[76px] right-0 left-0 z-30 max-h-72 overflow-y-auto rounded-lg border shadow-lg">
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setCreatingProduct(true)}
+                    className="hover:bg-muted flex w-full items-center gap-2 border-b px-3 py-2 text-left text-sm font-medium"
+                  >
+                    <Plus className="size-4" /> Add new product
+                  </button>
                   {results.length === 0 ? (
                     <p className="text-muted-foreground p-3 text-sm">
                       No item found.
@@ -508,9 +519,11 @@ export function PosScreen({
           <table className="w-full text-sm">
             <thead className="bg-muted/50 sticky top-0">
               <tr className="text-left">
-                <th className="w-12 px-3 py-2 font-semibold">S.No.</th>
+                <th className="w-12 px-3 py-2 font-semibold">Sr.</th>
                 <th className="px-3 py-2 font-semibold">Item Description</th>
-                <th className="w-32 px-3 py-2 text-right font-semibold">Qty</th>
+                <th className="w-32 px-3 py-2 text-right font-semibold">
+                  Quantity
+                </th>
                 <th className="w-32 px-3 py-2 text-right font-semibold">
                   Rate
                 </th>
@@ -766,6 +779,26 @@ export function PosScreen({
           </div>
         ) : null}
       </aside>
+
+      {/* Add stock that isn't on the shelf yet, without leaving the bill */}
+      <ProductDialog
+        key={creatingProduct ? "new-product" : "closed"}
+        open={creatingProduct}
+        onOpenChange={setCreatingProduct}
+        product={null}
+        onSaved={(saved) => {
+          setCreatingProduct(false);
+          void reloadProducts({ quiet: true });
+          if (!saved) return;
+          // Pick it straight away so the counter can key the quantity. A
+          // product created with no opening stock can't be sold yet.
+          if (saved.stock > 0) choose(saved);
+          else
+            toast.warning(
+              `${saved.name} was added, but has no stock to sell yet`,
+            );
+        }}
+      />
     </div>
   );
 }

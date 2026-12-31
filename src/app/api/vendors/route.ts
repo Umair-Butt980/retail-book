@@ -45,7 +45,7 @@ export const GET = route(
 
     return ok({ vendors: rows, totals });
   },
-  { roles: ["admin", "employee"] },
+  { roles: ["admin"] },
 );
 
 export const POST = route(
@@ -54,7 +54,7 @@ export const POST = route(
     const vendor = await Vendor.create(data);
     return ok({ vendor }, 201);
   },
-  { roles: ["admin", "employee"] },
+  { roles: ["admin"] },
 );
 
 export const dynamic = "force-dynamic";

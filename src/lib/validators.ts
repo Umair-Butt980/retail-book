@@ -44,7 +44,24 @@ const productFields = z.object({
 
 export const productSchema = productFields;
 
-export const productUpdateSchema = productFields.partial();
+/**
+ * Update schemas are spelled out rather than built with `.partial()`.
+ * `.partial()` keeps each field's `.default()`, so a PATCH carrying one key
+ * would quietly reset every other field to its default — restoring an archived
+ * product would have wiped its stock and prices.
+ */
+export const productUpdateSchema = z.object({
+  name: z.string().trim().min(1, "Product name is required").optional(),
+  sku: z.string().trim().toUpperCase().optional(),
+  category: z.string().trim().optional(),
+  unit: z.string().trim().optional(),
+  costPrice: money.optional(),
+  salePrice: money.optional(),
+  minPrice: money.optional(),
+  stock: z.coerce.number().min(0, "Stock cannot be negative").finite().optional(),
+  lowStockAt: money.optional(),
+  active: z.boolean().optional(),
+});
 
 export const stockAdjustSchema = z.object({
   change: z.coerce.number().finite().refine((n) => n !== 0, "Change cannot be zero"),
@@ -60,7 +77,14 @@ export const vendorSchema = z.object({
   active: z.boolean().default(true),
 });
 
-export const vendorUpdateSchema = vendorSchema.partial();
+export const vendorUpdateSchema = z.object({
+  name: z.string().trim().min(1, "Vendor name is required").optional(),
+  phone: z.string().trim().optional(),
+  address: z.string().trim().optional(),
+  openingBalance: money.optional(),
+  note: z.string().trim().optional(),
+  active: z.boolean().optional(),
+});
 
 const lineItem = z.object({
   product: objectId,
@@ -106,7 +130,12 @@ export const expenseSchema = z.object({
   note: z.string().trim().default(""),
 });
 
-export const expenseUpdateSchema = expenseSchema.partial();
+export const expenseUpdateSchema = z.object({
+  date: dateish.optional(),
+  category: z.string().trim().min(1, "Category is required").optional(),
+  amount: z.coerce.number().positive("Amount must be greater than zero").optional(),
+  note: z.string().trim().optional(),
+});
 
 export const customerSchema = z.object({
   name: z.string().trim().min(1, "Customer name is required"),
@@ -117,7 +146,14 @@ export const customerSchema = z.object({
   active: z.boolean().default(true),
 });
 
-export const customerUpdateSchema = customerSchema.partial();
+export const customerUpdateSchema = z.object({
+  name: z.string().trim().min(1, "Customer name is required").optional(),
+  phone: z.string().trim().optional(),
+  address: z.string().trim().optional(),
+  openingBalance: money.optional(),
+  note: z.string().trim().optional(),
+  active: z.boolean().optional(),
+});
 
 export const customerPaymentSchema = z.object({
   customer: objectId,

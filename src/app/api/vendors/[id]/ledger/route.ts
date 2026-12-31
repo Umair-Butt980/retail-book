@@ -109,7 +109,7 @@ export const GET = route<Ctx>(
 
     return ok({ vendor, entries, summary, goods });
   },
-  { roles: ["admin", "employee"] },
+  { roles: ["admin"] },
 );
 
 export const dynamic = "force-dynamic";

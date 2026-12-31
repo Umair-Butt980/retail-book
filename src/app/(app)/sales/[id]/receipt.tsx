@@ -106,10 +106,10 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
         <table className="bill-table mt-1.5 w-full border-collapse text-[10px]">
           <thead>
             <tr>
-              <th className="w-10">S.No.</th>
-              <th className="w-20 text-left">Code</th>
+              <th className="w-10">Sr.</th>
+              <th className="w-20 text-left">Item Code</th>
               <th className="text-left">Item Description</th>
-              <th className="w-14">Qty</th>
+              <th className="w-14">Quantity</th>
               <th className="w-20">Rate</th>
               <th className="w-24">Amount</th>
             </tr>

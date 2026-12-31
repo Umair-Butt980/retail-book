@@ -52,7 +52,11 @@ async function loadProducts(items: RawItem[]) {
   return byId;
 }
 
-export async function buildSaleLines(rawItems: RawItem[]) {
+/**
+ * `enforceFloor` is on for the counter and off for the owner — a shop keeper
+ * can discount their own stock, staff cannot.
+ */
+export async function buildSaleLines(rawItems: RawItem[], enforceFloor = true) {
   const items = mergeItems(rawItems);
   const byId = await loadProducts(items);
 
@@ -62,7 +66,7 @@ export async function buildSaleLines(rawItems: RawItem[]) {
     const qty = round2(item.qty);
 
     // Floor price set on the product. Zero means no limit.
-    if (product.minPrice > 0 && price < product.minPrice) {
+    if (enforceFloor && product.minPrice > 0 && price < product.minPrice) {
       throw new HttpError(
         422,
         `"${product.name}" cannot be sold below ${money(product.minPrice)} — you entered ${money(price)}`,

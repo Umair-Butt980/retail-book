@@ -11,40 +11,47 @@ export const GET = route<Ctx>(async ({ ctx }) => {
   const { id } = await ctx.params;
   const [product, movements] = await Promise.all([
     Product.findById(id).lean(),
-    StockMovement.find({ product: id }).sort({ date: -1, _id: -1 }).limit(100).lean(),
+    StockMovement.find({ product: id })
+      .sort({ date: -1, _id: -1 })
+      .limit(100)
+      .lean(),
   ]);
   if (!product) notFound("Product");
   return ok({ product, movements });
 });
 
-export const PATCH = route<Ctx>(async ({ ctx, req, user }) => {
-  const { id } = await ctx.params;
-  const data = await parseBody(req, productUpdateSchema);
+export const PATCH = route<Ctx>(
+  async ({ ctx, req, user }) => {
+    const { id } = await ctx.params;
+    const data = await parseBody(req, productUpdateSchema);
 
-  const product = await Product.findById(id);
-  if (!product) notFound("Product");
+    const product = await Product.findById(id);
+    if (!product) notFound("Product");
 
-  // A direct stock edit is still a stock movement — log it.
-  const stockChange = data.stock !== undefined ? data.stock - product.stock : 0;
+    // A direct stock edit is still a stock movement — log it.
+    const stockChange =
+      data.stock !== undefined ? data.stock - product.stock : 0;
 
-  Object.assign(product, data);
-  await product.save();
+    Object.assign(product, data);
+    await product.save();
 
-  if (stockChange !== 0) {
-    await StockMovement.create({
-      product: product._id,
-      productName: product.name,
-      change: stockChange,
-      balanceAfter: product.stock,
-      reason: "adjustment",
-      note: "Edited from product form",
-      createdBy: user.id,
-      createdByName: user.name,
-    });
-  }
+    if (stockChange !== 0) {
+      await StockMovement.create({
+        product: product._id,
+        productName: product.name,
+        change: stockChange,
+        balanceAfter: product.stock,
+        reason: "adjustment",
+        note: "Edited from product form",
+        createdBy: user.id,
+        createdByName: user.name,
+      });
+    }
 
-  return ok({ product });
-});
+    return ok({ product });
+  },
+  { roles: ["admin"] },
+);
 
 export const DELETE = route<Ctx>(
   async ({ ctx }) => {
@@ -64,7 +71,10 @@ export const DELETE = route<Ctx>(
       return ok({ archived: true, product });
     }
 
-    await Promise.all([product.deleteOne(), StockMovement.deleteMany({ product: id })]);
+    await Promise.all([
+      product.deleteOne(),
+      StockMovement.deleteMany({ product: id }),
+    ]);
     return ok({ deleted: true });
   },
   { roles: ["admin"] },

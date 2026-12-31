@@ -22,7 +22,7 @@ export const PATCH = route<Ctx>(
 
     return ok({ payment });
   },
-  { roles: ["admin", "employee"] },
+  { roles: ["admin"] },
 );
 
 export const DELETE = route<Ctx>(
@@ -32,7 +32,7 @@ export const DELETE = route<Ctx>(
     if (!payment) notFound("Payment");
     return ok({ deleted: true });
   },
-  { roles: ["admin", "employee"] },
+  { roles: ["admin"] },
 );
 
 export const dynamic = "force-dynamic";
