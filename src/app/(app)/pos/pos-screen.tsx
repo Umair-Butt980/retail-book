@@ -9,13 +9,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useDebounced, useFetch } from "@/hooks/use-fetch";
 import { ProductDialog } from "../inventory/product-dialog";
 import { CustomerField, type PickedCustomer } from "./customer-field";
@@ -139,9 +132,12 @@ export function PosScreen({
   const [discount, setDiscount] = useState(
     editBill?.discount ? String(editBill.discount) : "",
   );
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
-    editBill?.paymentMethod ?? "cash",
-  );
+  /**
+   * Not asked for at the counter — takings are cash. An edited bill keeps
+   * whatever it was written with, so an older card or bank bill is not
+   * quietly rewritten as cash.
+   */
+  const paymentMethod: PaymentMethod = editBill?.paymentMethod ?? "cash";
   const [customer, setCustomer] = useState<PickedCustomer>({
     name: editBill?.customerName ?? "",
     phone: editBill?.customerPhone ?? "",
@@ -306,7 +302,6 @@ export function PosScreen({
   function resetBill() {
     setCart([]);
     setDiscount("");
-    setPaymentMethod("cash");
     setReceived(null);
     setCustomer({ name: "", phone: "", address: "", matched: null });
     clearPick();
@@ -700,36 +695,18 @@ export function PosScreen({
           <CustomerField value={customer} onChange={setCustomer} />
         </div>
 
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <div className="space-y-1">
-            <Label htmlFor="pos-discount" className="text-xs">
-              Discount
-            </Label>
-            <Input
-              id="pos-discount"
-              inputMode="decimal"
-              placeholder="0"
-              value={discount}
-              onChange={(e) => setDiscount(e.target.value)}
-              className="tabular-nums"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Paid by</Label>
-            <Select
-              value={paymentMethod}
-              onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="cash">Cash</SelectItem>
-                <SelectItem value="card">Card</SelectItem>
-                <SelectItem value="bank">Bank transfer</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+        <div className="mt-2 space-y-1">
+          <Label htmlFor="pos-discount" className="text-xs">
+            Discount
+          </Label>
+          <Input
+            id="pos-discount"
+            inputMode="decimal"
+            placeholder="0"
+            value={discount}
+            onChange={(e) => setDiscount(e.target.value)}
+            className="tabular-nums"
+          />
         </div>
 
         <Separator className="my-3" />
