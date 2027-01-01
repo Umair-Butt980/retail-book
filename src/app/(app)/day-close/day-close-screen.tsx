@@ -137,11 +137,12 @@ export function DayCloseScreen() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <Row label="Sales" value={money(totals.salesTotal)} />
+            <Row label="Sales billed" value={money(totals.grossSales)} />
             <Row label="Discounts given" value={`- ${money(totals.discount)}`} muted />
+            <Row label="Net sales" value={money(totals.salesTotal)} strong />
             <Row
               label="Cost of goods sold"
-              value={money(round2(totals.salesTotal - totals.grossProfit))}
+              value={`- ${money(totals.costOfGoods)}`}
               muted
             />
             <Separator />
@@ -160,6 +161,11 @@ export function DayCloseScreen() {
             <Row label="Sales on credit" value={money(totals.creditSales)} muted />
             <Row label="Stock purchased" value={money(totals.purchases)} muted />
             <Row label="Paid to vendors" value={money(totals.vendorPayments)} muted />
+            <Row
+              label="Received from customers"
+              value={money(totals.customerReceipts)}
+              muted
+            />
           </CardContent>
         </Card>
 

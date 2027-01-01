@@ -207,16 +207,23 @@ export type LedgerEntry = {
 
 export type PeriodTotals = {
   salesCount: number;
+  /** Billed before any discount. */
+  grossSales: number;
+  discount: number;
+  /** Billed after discount. */
   salesTotal: number;
   cashSales: number;
   creditSales: number;
-  discount: number;
+  costOfGoods: number;
   grossProfit: number;
   expenses: number;
   netProfit: number;
   purchases: number;
   purchasesPaid: number;
   vendorPayments: number;
+  vendorCashPayments: number;
+  customerReceipts: number;
+  customerCashReceipts: number;
   expectedCash: number;
 };
 

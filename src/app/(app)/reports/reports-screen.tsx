@@ -140,8 +140,9 @@ function StatementBody({ statement }: { statement: Statement }) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
-          <Line label="Sales" value={money(t.salesTotal)} />
+          <Line label="Sales billed" value={money(t.grossSales)} />
           <Line label="Discounts given" value={`- ${money(t.discount)}`} muted />
+          <Line label="Net sales" value={money(t.salesTotal)} strong />
           <Line label="Cost of goods sold" value={`- ${money(statement.costOfGoods)}`} muted />
           <Separator />
           <Line label="Gross profit" value={money(t.grossProfit)} strong />
@@ -156,6 +157,11 @@ function StatementBody({ statement }: { statement: Statement }) {
           <Separator />
           <Line label="Stock purchased" value={money(t.purchases)} muted />
           <Line label="Paid to vendors" value={money(t.vendorPayments)} muted />
+          <Line
+            label="Received from customers"
+            value={money(t.customerReceipts)}
+            muted
+          />
           <Line label="Average bill" value={money(t.salesCount ? round2(t.salesTotal / t.salesCount) : 0)} muted />
         </CardContent>
       </Card>

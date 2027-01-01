@@ -25,7 +25,7 @@ function assertVisible(user: { hidden?: boolean | null }) {
 }
 
 export const PATCH = route<Ctx>(
-  async ({ ctx, req }) => {
+  async ({ ctx, req, user: current }) => {
     const { id } = await ctx.params;
     const data = await parseBody(req, userUpdateSchema);
 
@@ -37,6 +37,16 @@ export const PATCH = route<Ctx>(
       (data.role && data.role !== "admin" && user.role === "admin") ||
       (data.active === false && user.role === "admin");
     if (losingAdmin) await assertAnotherActiveAdminExists(id);
+
+    // Changing your own password means proving you know the present one.
+    // An admin resetting someone else's cannot be expected to know it.
+    if (data.password && id === current.id) {
+      if (!data.currentPassword) {
+        throw new HttpError(422, "Enter your current password to set a new one");
+      }
+      const matches = await bcrypt.compare(data.currentPassword, user.passwordHash);
+      if (!matches) throw new HttpError(422, "Your current password is not correct");
+    }
 
     if (data.name !== undefined) user.name = data.name;
     if (data.role !== undefined) user.role = data.role;

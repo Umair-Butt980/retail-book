@@ -2,15 +2,21 @@ import { Sale } from "@/models/Sale";
 import { Expense } from "@/models/Expense";
 import { Purchase } from "@/models/Purchase";
 import { VendorPayment } from "@/models/VendorPayment";
+import { CustomerPayment } from "@/models/CustomerPayment";
 import { dayKey, dayKeyRange, endOfDay, startOfDay } from "@/lib/date";
 import { round2 } from "@/lib/format";
 
 export type PeriodTotals = {
   salesCount: number;
+  /** Billed before any discount. */
+  grossSales: number;
+  discount: number;
+  /** Billed after discount — the figure every other total is built on. */
   salesTotal: number;
   cashSales: number;
   creditSales: number;
-  discount: number;
+  /** salesTotal - grossProfit. */
+  costOfGoods: number;
   grossProfit: number;
   expenses: number;
   /** Gross profit minus shop expenses — what the owner actually made. */
@@ -18,22 +24,32 @@ export type PeriodTotals = {
   purchases: number;
   purchasesPaid: number;
   vendorPayments: number;
+  /** Of those, the ones that actually left the till. */
+  vendorCashPayments: number;
+  /** Money taken from customers against earlier credit. */
+  customerReceipts: number;
+  customerCashReceipts: number;
   /** Cash in hand expected at the counter, before the opening float. */
   expectedCash: number;
 };
 
 const EMPTY: PeriodTotals = {
   salesCount: 0,
+  grossSales: 0,
+  discount: 0,
   salesTotal: 0,
   cashSales: 0,
   creditSales: 0,
-  discount: 0,
+  costOfGoods: 0,
   grossProfit: 0,
   expenses: 0,
   netProfit: 0,
   purchases: 0,
   purchasesPaid: 0,
   vendorPayments: 0,
+  vendorCashPayments: 0,
+  customerReceipts: 0,
+  customerCashReceipts: 0,
   expectedCash: 0,
 };
 
@@ -41,7 +57,7 @@ const EMPTY: PeriodTotals = {
 export async function periodTotals(from: Date, to: Date): Promise<PeriodTotals> {
   const range = { $gte: startOfDay(from), $lte: endOfDay(to) };
 
-  const [saleRows, expenseRows, purchaseRows, paymentRows] = await Promise.all([
+  const [saleRows, expenseRows, purchaseRows, paymentRows, receiptRows] = await Promise.all([
     Sale.aggregate<{
       _id: null;
       count: number;
@@ -72,9 +88,26 @@ export async function periodTotals(from: Date, to: Date): Promise<PeriodTotals> 
       { $match: { date: range } },
       { $group: { _id: null, total: { $sum: "$total" }, paid: { $sum: "$paidAmount" } } },
     ]),
-    VendorPayment.aggregate<{ _id: null; total: number }>([
+    VendorPayment.aggregate<{ _id: null; total: number; cash: number }>([
       { $match: { date: range } },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: "$amount" },
+          // Only a cash payment takes money out of the till.
+          cash: { $sum: { $cond: [{ $eq: ["$method", "cash"] }, "$amount", 0] } },
+        },
+      },
+    ]),
+    CustomerPayment.aggregate<{ _id: null; total: number; cash: number }>([
+      { $match: { date: range } },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: "$amount" },
+          cash: { $sum: { $cond: [{ $eq: ["$method", "cash"] }, "$amount", 0] } },
+        },
+      },
     ]),
   ]);
 
@@ -83,22 +116,35 @@ export async function periodTotals(from: Date, to: Date): Promise<PeriodTotals> 
   const grossProfit = round2(sales?.profit ?? 0);
   const purchasesPaid = round2(purchaseRows[0]?.paid ?? 0);
   const vendorPayments = round2(paymentRows[0]?.total ?? 0);
+  const vendorCashPayments = round2(paymentRows[0]?.cash ?? 0);
+  const customerReceipts = round2(receiptRows[0]?.total ?? 0);
+  const customerCashReceipts = round2(receiptRows[0]?.cash ?? 0);
   const cashSales = round2(sales?.cash ?? 0);
+  const salesTotal = round2(sales?.total ?? 0);
+  const discount = round2(sales?.discount ?? 0);
 
   return {
     ...EMPTY,
     salesCount: sales?.count ?? 0,
-    salesTotal: round2(sales?.total ?? 0),
+    grossSales: round2(salesTotal + discount),
+    discount,
+    salesTotal,
     cashSales,
     creditSales: round2(sales?.credit ?? 0),
-    discount: round2(sales?.discount ?? 0),
+    costOfGoods: round2(salesTotal - grossProfit),
     grossProfit,
     expenses,
     netProfit: round2(grossProfit - expenses),
     purchases: round2(purchaseRows[0]?.total ?? 0),
     purchasesPaid,
     vendorPayments,
-    expectedCash: round2(cashSales - expenses - purchasesPaid - vendorPayments),
+    vendorCashPayments,
+    customerReceipts,
+    customerCashReceipts,
+    // What should be in the drawer: cash taken in, less cash paid out.
+    expectedCash: round2(
+      cashSales + customerCashReceipts - expenses - purchasesPaid - vendorCashPayments,
+    ),
   };
 }
 
@@ -167,12 +213,34 @@ export async function topProducts(from: Date, to: Date, limit = 5) {
     { $match: { date: { $gte: startOfDay(from), $lte: endOfDay(to) } } },
     { $unwind: "$items" },
     {
+      // A bill's discount belongs to its lines in proportion to their value,
+      // so the per-item figures add up to the bill's own total and profit.
+      $addFields: {
+        lineNet: {
+          $cond: [
+            { $gt: ["$subTotal", 0] },
+            {
+              $subtract: [
+                "$items.amount",
+                { $multiply: ["$discount", { $divide: ["$items.amount", "$subTotal"] }] },
+              ],
+            },
+            "$items.amount",
+          ],
+        },
+      },
+    },
+    {
       $group: {
         _id: "$items.product",
         name: { $first: "$items.name" },
         qty: { $sum: "$items.qty" },
-        revenue: { $sum: "$items.amount" },
-        profit: { $sum: { $multiply: [{ $subtract: ["$items.price", "$items.costPrice"] }, "$items.qty"] } },
+        revenue: { $sum: "$lineNet" },
+        profit: {
+          $sum: {
+            $subtract: ["$lineNet", { $multiply: ["$items.costPrice", "$items.qty"] }],
+          },
+        },
       },
     },
     { $sort: { revenue: -1 } },

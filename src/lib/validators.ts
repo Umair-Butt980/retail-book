@@ -25,6 +25,8 @@ export const userCreateSchema = z.object({
 export const userUpdateSchema = z.object({
   name: z.string().trim().min(2).optional(),
   password: z.string().min(6, "Password must be at least 6 characters").optional(),
+  /** Required when changing your own password — never when resetting someone else's. */
+  currentPassword: z.string().optional(),
   role: z.enum(["admin", "employee"]).optional(),
   active: z.boolean().optional(),
 });
