@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { useDebounced, useFetch } from "@/hooks/use-fetch";
 import { ProductDialog } from "../inventory/product-dialog";
+import { CustomerField, type PickedCustomer } from "./customer-field";
 import { api, errorMessage, qs } from "@/lib/client";
 import { money, round2 } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -136,12 +137,11 @@ export function PosScreen({
   const [paymentMethod, setPaymentMethod] = useState<
     "cash" | "card" | "bank" | "credit"
   >(editBill?.paymentMethod ?? "cash");
-  const [customerName, setCustomerName] = useState(
-    editBill?.customerName ?? "",
-  );
-  const [customerPhone, setCustomerPhone] = useState(
-    editBill?.customerPhone ?? "",
-  );
+  const [customer, setCustomer] = useState<PickedCustomer>({
+    name: editBill?.customerName ?? "",
+    phone: editBill?.customerPhone ?? "",
+    matched: null,
+  });
   const [saving, setSaving] = useState(false);
   const [creatingProduct, setCreatingProduct] = useState(false);
 
@@ -275,8 +275,7 @@ export function PosScreen({
     setCart([]);
     setDiscount("");
     setPaymentMethod("cash");
-    setCustomerName("");
-    setCustomerPhone("");
+    setCustomer({ name: "", phone: "", matched: null });
     clearPick();
   }
 
@@ -295,8 +294,8 @@ export function PosScreen({
         })),
         discount: totals.discount,
         paymentMethod,
-        customerName,
-        customerPhone,
+        customerName: customer.name,
+        customerPhone: customer.phone,
       };
 
       const { sale } = editBill
@@ -652,29 +651,8 @@ export function PosScreen({
           </span>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="space-y-1">
-            <Label htmlFor="pos-customer" className="text-xs">
-              Customer
-            </Label>
-            <Input
-              id="pos-customer"
-              placeholder="Name"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="pos-phone" className="text-xs">
-              Phone
-            </Label>
-            <Input
-              id="pos-phone"
-              inputMode="tel"
-              value={customerPhone}
-              onChange={(e) => setCustomerPhone(e.target.value)}
-            />
-          </div>
+        <div className="mt-3">
+          <CustomerField value={customer} onChange={setCustomer} />
         </div>
 
         <div className="mt-2 grid grid-cols-2 gap-2">
@@ -711,8 +689,8 @@ export function PosScreen({
         </div>
 
         {paymentMethod === "credit" &&
-        !customerName.trim() &&
-        !customerPhone.trim() ? (
+        !customer.name.trim() &&
+        !customer.phone.trim() ? (
           <p className="mt-2 text-xs text-amber-600">
             Add a name or phone so this credit can be tracked.
           </p>

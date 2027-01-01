@@ -1,6 +1,6 @@
 import { route, ok, parseBody, notFound, HttpError } from "@/lib/api";
 import { customerUpdateSchema } from "@/lib/validators";
-import { Customer } from "@/models/Customer";
+import { Customer, phoneKeyOf } from "@/models/Customer";
 import { CustomerPayment } from "@/models/CustomerPayment";
 import { Sale } from "@/models/Sale";
 import { customerTotals } from "@/lib/customers";
@@ -13,7 +13,10 @@ export const GET = route<Ctx>(
   async ({ ctx, req }) => {
     const { id } = await ctx.params;
     const url = new URL(req.url);
-    const range = dateRange(url.searchParams.get("from"), url.searchParams.get("to"));
+    const range = dateRange(
+      url.searchParams.get("from"),
+      url.searchParams.get("to"),
+    );
 
     const customer = await Customer.findById(id).lean();
     if (!customer) notFound("Customer");
@@ -52,14 +55,24 @@ export const PATCH = route<Ctx>(
   async ({ ctx, req }) => {
     const { id } = await ctx.params;
     const data = await parseBody(req, customerUpdateSchema);
-    const customer = await Customer.findByIdAndUpdate(id, data, { returnDocument: "after" });
+    // findByIdAndUpdate skips the save hook, so derive the lookup key here.
+    const patch =
+      data.phone !== undefined
+        ? { ...data, phoneKey: phoneKeyOf(data.phone) }
+        : data;
+    const customer = await Customer.findByIdAndUpdate(id, patch, {
+      returnDocument: "after",
+    });
     if (!customer) notFound("Customer");
 
     // Keep the denormalised name on bills and receipts in step.
     if (data.name) {
       await Promise.all([
         Sale.updateMany({ customer: id }, { customerName: data.name }),
-        CustomerPayment.updateMany({ customer: id }, { customerName: data.name }),
+        CustomerPayment.updateMany(
+          { customer: id },
+          { customerName: data.name },
+        ),
       ]);
     }
     return ok({ customer });
@@ -73,9 +86,14 @@ export const DELETE = route<Ctx>(
     const customer = await Customer.findById(id);
     if (!customer) notFound("Customer");
 
-    const totals = await customerTotals(new Map([[id, customer.openingBalance]]));
+    const totals = await customerTotals(
+      new Map([[id, customer.openingBalance]]),
+    );
     if (totals.get(id)!.balance > 0) {
-      throw new HttpError(422, "This customer still owes money — settle the balance first");
+      throw new HttpError(
+        422,
+        "This customer still owes money — settle the balance first",
+      );
     }
 
     const [hasBills, hasPayments] = await Promise.all([

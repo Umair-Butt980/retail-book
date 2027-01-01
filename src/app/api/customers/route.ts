@@ -1,8 +1,8 @@
 import { route, ok, parseBody } from "@/lib/api";
 import { customerSchema } from "@/lib/validators";
-import { Customer } from "@/models/Customer";
+import { Customer, phoneSearchDigits } from "@/models/Customer";
 import { customerTotals } from "@/lib/customers";
-import { searchRegex } from "@/lib/query";
+import { pageLimit, searchRegex } from "@/lib/query";
 import { archiveFilter, archiveStatus } from "@/lib/archive";
 import { round2 } from "@/lib/format";
 
@@ -12,16 +12,26 @@ export const GET = route(
     const search = url.searchParams.get("search")?.trim();
     // "credit" = has taken goods on credit; "cash" = always paid at the counter.
     const type = url.searchParams.get("type") ?? "all";
-    const status = url.searchParams.get("includeInactive") === "1"
-      ? "all"
-      : archiveStatus(url.searchParams.get("status"));
+    const status =
+      url.searchParams.get("includeInactive") === "1"
+        ? "all"
+        : archiveStatus(url.searchParams.get("status"));
     const rx = search ? searchRegex(search) : null;
+    const limit = pageLimit(url.searchParams.get("limit"), 500);
+    // Typing a number should find them however their phone was written down.
+    const digits = phoneSearchDigits(search ?? "");
+
+    const matches = [
+      ...(rx ? [{ name: rx }, { phone: rx }] : []),
+      ...(digits ? [{ phoneKey: new RegExp(digits) }] : []),
+    ];
 
     const customers = await Customer.find({
       ...archiveFilter(status),
-      ...(rx ? { $or: [{ name: rx }, { phone: rx }] } : {}),
+      ...(matches.length ? { $or: matches } : {}),
     })
       .sort({ name: 1 })
+      .limit(limit)
       .lean();
 
     const totals = await customerTotals(
@@ -30,8 +40,10 @@ export const GET = route(
 
     let rows = customers.map((c) => ({ ...c, ...totals.get(String(c._id))! }));
 
-    if (type === "credit") rows = rows.filter((c) => c.creditBilled > 0 || c.balance > 0);
-    if (type === "cash") rows = rows.filter((c) => c.creditBilled === 0 && c.balance === 0);
+    if (type === "credit")
+      rows = rows.filter((c) => c.creditBilled > 0 || c.balance > 0);
+    if (type === "cash")
+      rows = rows.filter((c) => c.creditBilled === 0 && c.balance === 0);
     if (type === "owing") rows = rows.filter((c) => c.balance > 0);
 
     const summary = {
