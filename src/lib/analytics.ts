@@ -3,6 +3,12 @@ import { Expense } from "@/models/Expense";
 import { Purchase } from "@/models/Purchase";
 import { VendorPayment } from "@/models/VendorPayment";
 import { CustomerPayment } from "@/models/CustomerPayment";
+import {
+  CREDIT_GIVEN_EXPR,
+  OLD_DUES_COLLECTED_EXPR,
+  RECEIVED_EXPR,
+  receivedByMethod,
+} from "@/lib/sales";
 import { dayKey, dayKeyRange, endOfDay, startOfDay } from "@/lib/date";
 import { round2 } from "@/lib/format";
 
@@ -13,8 +19,14 @@ export type PeriodTotals = {
   discount: number;
   /** Billed after discount — the figure every other total is built on. */
   salesTotal: number;
+  /** Cash handed over at the counter on bills, old dues included. */
   cashSales: number;
+  /** Taken on bills by card or bank transfer. */
+  cardBankSales: number;
+  /** Goods billed today that were left unpaid. */
   creditSales: number;
+  /** Of the money taken on bills, the part that settled an earlier balance. */
+  oldDuesOnBills: number;
   /** salesTotal - grossProfit. */
   costOfGoods: number;
   grossProfit: number;
@@ -41,7 +53,9 @@ const EMPTY: PeriodTotals = {
   discount: 0,
   salesTotal: 0,
   cashSales: 0,
+  cardBankSales: 0,
   creditSales: 0,
+  oldDuesOnBills: 0,
   costOfGoods: 0,
   grossProfit: 0,
   expenses: 0,
@@ -68,7 +82,10 @@ export async function periodTotals(from: Date, to: Date): Promise<PeriodTotals> 
       profit: number;
       discount: number;
       cash: number;
+      card: number;
+      bank: number;
       credit: number;
+      oldDues: number;
     }>([
       { $match: { date: range } },
       {
@@ -78,8 +95,13 @@ export async function periodTotals(from: Date, to: Date): Promise<PeriodTotals> 
           total: { $sum: "$total" },
           profit: { $sum: "$profit" },
           discount: { $sum: "$discount" },
-          cash: { $sum: { $cond: [{ $eq: ["$paymentMethod", "cash"] }, "$total", 0] } },
-          credit: { $sum: { $cond: [{ $eq: ["$paymentMethod", "credit"] }, "$total", 0] } },
+          // Money actually taken, split by how it came in. A bill paid in
+          // part counts only what was handed over.
+          cash: { $sum: receivedByMethod("cash") },
+          card: { $sum: receivedByMethod("card") },
+          bank: { $sum: receivedByMethod("bank") },
+          credit: { $sum: CREDIT_GIVEN_EXPR },
+          oldDues: { $sum: OLD_DUES_COLLECTED_EXPR },
         },
       },
     ]),
@@ -146,7 +168,9 @@ export async function periodTotals(from: Date, to: Date): Promise<PeriodTotals> 
     discount,
     salesTotal,
     cashSales,
+    cardBankSales: round2((sales?.card ?? 0) + (sales?.bank ?? 0)),
     creditSales: round2(sales?.credit ?? 0),
+    oldDuesOnBills: round2(sales?.oldDues ?? 0),
     costOfGoods: round2(salesTotal - grossProfit),
     grossProfit,
     expenses,
@@ -273,13 +297,50 @@ export async function topProducts(from: Date, to: Date, limit = 5) {
   }));
 }
 
+/**
+ * How the period's billing was settled. A part-paid bill appears in two
+ * buckets — what was handed over, and what was left on credit — so the
+ * figures add up to everything billed.
+ */
 export async function paymentMix(from: Date, to: Date) {
-  const rows = await Sale.aggregate<{ _id: string; total: number; count: number }>([
+  const onThisBill = { $min: [RECEIVED_EXPR, "$total"] };
+  const rows = await Sale.aggregate<{
+    _id: string;
+    received: number;
+    receivedCount: number;
+    credit: number;
+    creditCount: number;
+  }>([
     { $match: { date: { $gte: startOfDay(from), $lte: endOfDay(to) } } },
-    { $group: { _id: "$paymentMethod", total: { $sum: "$total" }, count: { $sum: 1 } } },
-    { $sort: { total: -1 } },
+    {
+      $group: {
+        _id: { $ifNull: ["$paymentMethod", "cash"] },
+        // Old dues collected at the till belong to the payment that cleared
+        // them, not to this period's billing.
+        received: { $sum: onThisBill },
+        receivedCount: { $sum: { $cond: [{ $gt: [onThisBill, 0] }, 1, 0] } },
+        credit: { $sum: CREDIT_GIVEN_EXPR },
+        creditCount: { $sum: { $cond: [{ $gt: [CREDIT_GIVEN_EXPR, 0] }, 1, 0] } },
+      },
+    },
   ]);
-  return rows.map((r) => ({ method: r._id ?? "cash", total: round2(r.total), count: r.count }));
+
+  const mix = new Map<string, { total: number; count: number }>();
+  const add = (method: string, total: number, count: number) => {
+    if (total <= 0) return;
+    const at = mix.get(method) ?? { total: 0, count: 0 };
+    mix.set(method, { total: at.total + total, count: at.count + count });
+  };
+  for (const row of rows) {
+    // "credit" is how a fully unpaid bill was marked before part payment
+    // existed; nothing was received on those, so the label never shows.
+    add(row._id === "credit" ? "cash" : row._id, row.received, row.receivedCount);
+    add("credit", row.credit, row.creditCount);
+  }
+
+  return [...mix]
+    .map(([method, v]) => ({ method, total: round2(v.total), count: v.count }))
+    .sort((a, b) => b.total - a.total);
 }
 
 export async function expensesByCategory(from: Date, to: Date) {

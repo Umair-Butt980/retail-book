@@ -100,9 +100,16 @@ export const saleSchema = z.object({
   billNo: z.string().trim().max(20).optional(),
   items: z.array(lineItem).min(1, "Add at least one item to the bill"),
   discount: money.default(0),
-  paymentMethod: z.enum(["cash", "card", "bank", "credit"]).default("cash"),
+  /** How the money handed over came in; ignored when nothing was paid. */
+  paymentMethod: z.enum(["cash", "card", "bank"]).default("cash"),
+  /**
+   * Money taken at the counter. Left out, the bill is treated as paid in full
+   * — the common case, and what every bill written before part payment did.
+   */
+  paidAmount: money.optional(),
   customerName: z.string().trim().default(""),
   customerPhone: z.string().trim().default(""),
+  customerAddress: z.string().trim().default(""),
   note: z.string().trim().default(""),
   date: dateish.optional(),
 });

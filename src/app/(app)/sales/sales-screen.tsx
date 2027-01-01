@@ -23,8 +23,17 @@ import { api, qs } from "@/lib/client";
 import { formatDateTime, money } from "@/lib/format";
 import { addDays, dayKey, parseDayKey } from "@/lib/date";
 import { downloadSalePdf } from "@/lib/pdf";
+import { saleReceived } from "@/lib/sales";
 import { useShop } from "@/components/shop-provider";
 import type { Sale } from "@/types";
+
+/** How the bill was settled: in full, in part, or not at all. */
+function settlementLabel(sale: Sale) {
+  const paid = saleReceived(sale);
+  if (paid <= 0) return "Credit";
+  if (paid >= sale.total) return sale.paymentMethod === "credit" ? "Paid" : sale.paymentMethod;
+  return `Part paid (${money(paid)})`;
+}
 
 type Response = {
   sales: Sale[];
@@ -142,8 +151,13 @@ export function SalesScreen({ isAdmin }: { isAdmin: boolean }) {
                       <TableCell className="text-sm">{sale.items.length}</TableCell>
                       <TableCell className="text-sm">{sale.customerName || "Walk-in"}</TableCell>
                       <TableCell>
-                        <Badge variant="secondary" className="capitalize">
-                          {sale.paymentMethod}
+                        <Badge
+                          variant={
+                            saleReceived(sale) >= sale.total ? "secondary" : "default"
+                          }
+                          className="capitalize"
+                        >
+                          {settlementLabel(sale)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right font-medium tabular-nums">
@@ -170,7 +184,8 @@ export function SalesScreen({ isAdmin }: { isAdmin: boolean }) {
                     </Link>
                     <p className="text-muted-foreground text-xs">{formatDateTime(sale.date)}</p>
                     <p className="text-muted-foreground text-xs">
-                      {sale.items.length} item(s) · {sale.customerName || "Walk-in"} · {sale.paymentMethod}
+                      {sale.items.length} item(s) · {sale.customerName || "Walk-in"} ·{" "}
+                      {settlementLabel(sale)}
                     </p>
                     <p className="mt-1 font-semibold tabular-nums">{money(sale.total)}</p>
                   </div>

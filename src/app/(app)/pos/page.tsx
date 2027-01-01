@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { Sale } from "@/models/Sale";
 import { Product } from "@/models/Product";
 import { round2 } from "@/lib/format";
+import { saleReceived } from "@/lib/sales";
 import { PosScreen, type EditableBill } from "./pos-screen";
 
 export const metadata: Metadata = { title: "New Bill" };
@@ -28,9 +29,15 @@ async function loadBillForEdit(id: string): Promise<EditableBill | null> {
     id: String(sale._id),
     billNo: sale.billNo,
     discount: sale.discount,
-    paymentMethod: sale.paymentMethod as EditableBill["paymentMethod"],
+    paymentMethod:
+      sale.paymentMethod === "credit"
+        ? "cash"
+        : (sale.paymentMethod as EditableBill["paymentMethod"]),
+    paidAmount: saleReceived(sale),
+    previousBalance: sale.previousBalance ?? 0,
     customerName: sale.customerName,
     customerPhone: sale.customerPhone,
+    customerAddress: sale.customerAddress ?? "",
     items: sale.items.map((item) => {
       const product = byId.get(String(item.product));
       return {

@@ -31,6 +31,13 @@ type Response = {
   payments: CustomerPayment[];
 };
 
+/** How much of a bill was settled at the counter. */
+function billSettlement(bill: CustomerBill) {
+  if (bill.paidAmount <= 0) return "Credit";
+  if (bill.paidAmount >= bill.total) return bill.paymentMethod;
+  return `Part paid (${money(bill.paidAmount)})`;
+}
+
 export function CustomerStatementScreen({ customerId }: { customerId: string }) {
   const shop = useShop();
   const [range, setRange] = useState<DateRange>(ALL_TIME);
@@ -163,10 +170,10 @@ export function CustomerStatementScreen({ customerId }: { customerId: string }) 
                     </TableCell>
                     <TableCell>
                       <Badge
-                        variant={bill.paymentMethod === "credit" ? "default" : "secondary"}
+                        variant={bill.paidAmount >= bill.total ? "secondary" : "default"}
                         className="capitalize"
                       >
-                        {bill.paymentMethod}
+                        {billSettlement(bill)}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right font-medium tabular-nums">

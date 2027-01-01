@@ -8,12 +8,16 @@ Built with Next.js (App Router), MongoDB/Mongoose, Tailwind CSS and shadcn/ui.
 
 ## What it does
 
-**Billing (POS)** — the full screen is the product grid; the bill opens as a
-side sheet from the counter button, which always shows the item count and
-running total. Adjust quantity and rate per line, apply a discount, pick a
-payment method. Saving takes you straight to the printable bill and opens the
-print dialog; it can also be downloaded as a PDF. Admins can edit or delete a
-bill, and stock is corrected automatically when they do.
+**Billing (POS)** — search an item by name or code, key the quantity, press
+Enter. Adjust quantity and rate per line, apply a discount, and record what the
+customer actually handed over: anything short of the total goes onto their
+credit, and a returning customer's outstanding balance is carried onto the new
+bill automatically, so one sheet shows this bill, what was owed before, what
+was paid and what is left. Saving takes you straight to the printable bill and
+opens the print dialog; it can also be downloaded as a PDF. Bills print at full
+A5 size and run onto a second sheet when long — the totals are printed once, at
+the very end. Admins can edit or delete a bill, and stock is corrected
+automatically when they do.
 
 **Inventory** — products with cost price, sale price, unit, category and a
 low-stock alert level. Stock is adjusted automatically by sales and purchases,
@@ -115,6 +119,7 @@ Currency stays in the environment, since a shop does not change the money it tak
 | `npm run build` / `npm start` | Production build and serve |
 | `npm run seed` | Create the admin login (`-- --demo` adds sample data) |
 | `npm run superadmin` | Create/reset the owner's hidden super-admin account |
+| `npm run backfill:bills` | Record what was paid on bills written before part payment existed (run once) |
 | `npm run typecheck` | TypeScript, no emit |
 | `npm run lint` | ESLint |
 
@@ -143,7 +148,11 @@ A few decisions worth knowing:
   `(sale value − cost) − discount`; net profit subtracts shop expenses.
 - **Balances are derived, not stored.** Vendor balances and daily totals are
   computed from purchases, payments, sales and expenses. Correcting an entry can
-  never leave a stale balance behind.
+  never leave a stale balance behind. A customer owes everything ever billed to
+  them less every rupee they have handed over — at the counter or afterwards —
+  so it never matters which bill a payment was meant for. The previous balance
+  printed on a bill is a frozen snapshot for the customer's benefit, and is
+  never counted as sales.
 - **Stock is never silently wrong.** Sales can't oversell, and editing or
   deleting a bill or purchase reverses the old quantities before applying the
   new ones. Every movement is logged with its reason.

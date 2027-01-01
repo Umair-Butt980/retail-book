@@ -120,6 +120,8 @@ export type CustomerBill = {
   date: string;
   total: number;
   paymentMethod: "cash" | "card" | "bank" | "credit";
+  /** Handed over at the counter when the bill was written. */
+  paidAmount: number;
   itemCount: number;
 };
 
@@ -144,9 +146,15 @@ export type Sale = {
   discount: number;
   total: number;
   profit: number;
+  /** How the money handed over came in; "credit" only on older bills. */
   paymentMethod: "cash" | "card" | "bank" | "credit";
+  /** What the customer owed before this bill, frozen when it was written. */
+  previousBalance?: number;
+  /** Handed over at the counter — may settle older dues as well as this bill. */
+  paidAmount?: number;
   customerName: string;
   customerPhone: string;
+  customerAddress?: string;
   note: string;
   createdByName: string;
 };
@@ -214,7 +222,9 @@ export type PeriodTotals = {
   /** Billed after discount. */
   salesTotal: number;
   cashSales: number;
+  cardBankSales: number;
   creditSales: number;
+  oldDuesOnBills: number;
   costOfGoods: number;
   grossProfit: number;
   expenses: number;

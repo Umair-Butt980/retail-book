@@ -2,7 +2,8 @@
 
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { money, formatDate } from "@/lib/format";
+import { money, formatDate, round2 } from "@/lib/format";
+import { saleReceived } from "@/lib/sales";
 import { dayLabel } from "@/lib/date";
 import { amountInWords } from "@/lib/amount-in-words";
 import type { ShopSettings } from "@/lib/shop-config";
@@ -87,8 +88,19 @@ export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
     align: "right",
   });
 
+  let tableTop = 34;
+  if (sale.customerAddress) {
+    doc.text(`Address : ${sale.customerAddress}`, margin, 36);
+    tableTop = 39;
+  }
+
   const totalQty = sale.items.reduce((sum, item) => sum + item.qty, 0);
   const blankRows = Math.max(10 - sale.items.length, 0);
+
+  const previousBalance = sale.previousBalance ?? 0;
+  const grandTotal = round2(sale.total + previousBalance);
+  const paid = saleReceived(sale);
+  const balance = round2(grandTotal - paid);
 
   const body: (string | number)[][] = sale.items.map((item, index) => [
     index + 1,
@@ -125,14 +137,22 @@ export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
     ]);
   }
   foot.push(["", "", label("Total :"), totalQty, "", money(sale.total, false)]);
+  if (previousBalance > 0) {
+    foot.push(["", "", label("Previous Balance :"), "", "", money(previousBalance, false)]);
+    foot.push(["", "", label("Grand Total :"), "", "", money(grandTotal, false)]);
+  }
+  foot.push(["", "", label("Received :"), "", "", money(paid, false)]);
+  foot.push(["", "", label("Balance :"), "", "", money(balance, false)]);
 
   autoTable(doc, {
-    startY: 34,
+    startY: tableTop,
     margin: { left: margin, right: margin },
     head: [["Sr.", "Item Code", "Item Description", "Quantity", "Rate", "Amount"]],
     body,
     // autoTable accepts cell objects here; the array type is looser than its own.
     foot: foot as never,
+    // A bill that runs to a second page is totalled once, at the very end.
+    showFoot: "lastPage",
     theme: "grid",
     styles: {
       fontSize: 8,
@@ -158,13 +178,13 @@ export function downloadSalePdf(sale: Sale, shop: ShopSettings) {
     },
   });
 
-  let y = lastTableY(doc, 34) + 5;
+  let y = lastTableY(doc, tableTop) + 5;
   doc.setFontSize(8);
   doc.setFont("helvetica", "bold");
   doc.text("Amount In Words:", margin, y);
   doc.setFont("helvetica", "normal");
   const words = doc.splitTextToSize(
-    amountInWords(sale.total),
+    amountInWords(grandTotal),
     pageWidth - margin * 2 - 26,
   );
   doc.text(words, margin + 26, y);

@@ -168,6 +168,11 @@
   border-top: 1px solid #000;
 }
 
+/* The totals are a table of their own so they print once, under the items. */
+.bill-totals {
+  border-top: 1px solid #000;
+}
+
 .bill-sheet {
   width: 100%;
 }
@@ -180,33 +185,35 @@
   }
 
   /*
-   * A5 with narrow margins, so about 30 item rows fit on one sheet.
+   * A full A5 sheet at the size the bill is read at. Nothing is squeezed to
+   * force a long bill onto one page — it runs on to a second sheet instead.
    * The browser's own header and footer (date, page title, URL) are a print
    * setting, not something a page can switch off — untick "Headers and
    * footers" in the print dialog to drop them.
    */
   @page {
     size: A5;
-    margin: 6mm;
+    margin: 8mm;
   }
 
   .bill-sheet {
     width: auto;
-    font-size: 8px;
-    line-height: 1.25;
+    line-height: 1.3;
   }
 
-  .bill-sheet .bill-table {
-    font-size: 8px;
+  /* Column headings repeat at the top of every sheet. */
+  .bill-table thead {
+    display: table-header-group;
   }
 
-  .bill-table th,
-  .bill-table td {
-    padding: 0.6px 2px;
+  /* An item's row is never split across two sheets. */
+  .bill-table tr {
+    break-inside: avoid;
   }
 
-  .bill-table .bill-blank td {
-    height: 3.2mm;
+  /* Keep the whole totals block together, wherever it lands. */
+  .bill-totals {
+    break-inside: avoid;
   }
 
   .print-break-before {

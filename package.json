@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "backfill:customers": "tsx --env-file=.env.local scripts/backfill-customers.ts",
     "superadmin": "tsx --env-file=.env.local scripts/create-superadmin.ts",
-    "backfill:phones": "tsx --env-file=.env.local scripts/backfill-phone-keys.ts"
+    "backfill:phones": "tsx --env-file=.env.local scripts/backfill-phone-keys.ts",
+    "backfill:bills": "tsx --env-file=.env.local scripts/backfill-bill-payments.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -66,9 +66,14 @@ function literal(text: string) {
  * case-insensitively, which at least stops "ali", "Ali" and "ALI" becoming
  * three people.
  */
-export async function findOrCreateCustomer(name: string, phone: string) {
+export async function findOrCreateCustomer(
+  name: string,
+  phone: string,
+  address = "",
+) {
   const cleanName = name.trim();
   const cleanPhone = phone.trim();
+  const cleanAddress = address.trim();
   if (!cleanName && !cleanPhone) return null;
 
   const key = phoneKeyOf(cleanPhone);
@@ -82,6 +87,7 @@ export async function findOrCreateCustomer(name: string, phone: string) {
     // Fill in details the counter picked up on a later visit.
     if (!existing.phone && cleanPhone) existing.phone = cleanPhone;
     if (!existing.name && cleanName) existing.name = cleanName;
+    if (!existing.address && cleanAddress) existing.address = cleanAddress;
     if (existing.isModified()) await existing.save();
     return existing;
   }
@@ -90,5 +96,6 @@ export async function findOrCreateCustomer(name: string, phone: string) {
     name: cleanName || cleanPhone,
     phone: cleanPhone,
     phoneKey: key,
+    address: cleanAddress,
   });
 }

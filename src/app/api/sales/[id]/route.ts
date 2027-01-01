@@ -1,7 +1,9 @@
-import { route, ok, parseBody, notFound } from "@/lib/api";
+import { route, ok, parseBody, notFound, badRequest } from "@/lib/api";
 import { saleSchema } from "@/lib/validators";
 import { Sale } from "@/models/Sale";
 import { findOrCreateCustomer } from "@/models/Customer";
+import { balanceOf } from "@/lib/customers";
+import { billFigures } from "@/lib/sales";
 import { applyStockChanges, buildSaleLines, saleTotals } from "@/lib/inventory";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -38,7 +40,24 @@ export const PATCH = route<Ctx>(
         { reason: "sale", refModel: "Sale", refId: sale._id, note: `Edited ${sale.billNo}`, user },
       );
 
-      const customer = await findOrCreateCustomer(data.customerName, data.customerPhone);
+      const customer = await findOrCreateCustomer(
+        data.customerName,
+        data.customerPhone,
+        data.customerAddress,
+      );
+
+      // The balance as it stood before this bill — so re-saving it doesn't
+      // count the credit this very bill created as an older debt.
+      const previousBalance = customer ? await balanceOf(customer, sale._id) : 0;
+      const { grandTotal, paid } = billFigures({
+        subTotal,
+        discount: data.discount,
+        previousBalance,
+        paidAmount: data.paidAmount ?? total + previousBalance,
+      });
+      if (!customer && paid < grandTotal) {
+        badRequest("Add a customer name or phone before leaving any amount unpaid");
+      }
 
       sale.set({
         customer: customer?._id ?? null,
@@ -48,8 +67,11 @@ export const PATCH = route<Ctx>(
         total,
         profit,
         paymentMethod: data.paymentMethod,
+        previousBalance,
+        paidAmount: paid,
         customerName: data.customerName,
         customerPhone: data.customerPhone,
+        customerAddress: data.customerAddress,
         note: data.note,
         date: data.date ?? sale.date,
       });

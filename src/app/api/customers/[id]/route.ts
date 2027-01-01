@@ -4,6 +4,7 @@ import { Customer, phoneKeyOf } from "@/models/Customer";
 import { CustomerPayment } from "@/models/CustomerPayment";
 import { Sale } from "@/models/Sale";
 import { customerTotals } from "@/lib/customers";
+import { saleReceived } from "@/lib/sales";
 import { dateRange } from "@/lib/query";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -23,7 +24,7 @@ export const GET = route<Ctx>(
 
     const [sales, payments, totals] = await Promise.all([
       Sale.find({ customer: id, ...(range ? { date: range } : {}) })
-        .select("billNo date total paymentMethod items")
+        .select("billNo date total paymentMethod paidAmount items")
         .sort({ date: -1, _id: -1 })
         .limit(300)
         .lean(),
@@ -43,6 +44,7 @@ export const GET = route<Ctx>(
         date: s.date,
         total: s.total,
         paymentMethod: s.paymentMethod,
+        paidAmount: saleReceived(s),
         itemCount: s.items.length,
       })),
       payments,

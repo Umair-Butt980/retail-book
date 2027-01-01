@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { UserRound, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,17 +11,27 @@ import { money } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { CustomerWithTotals } from "@/types";
 
+/**
+ * A phone number reduced to the digits that identify it, matching how the
+ * server stores the lookup key — so "+92 300 1234567" and "0300-1234567" are
+ * recognised as the same line here too.
+ */
+function digitsOf(phone: string) {
+  return (phone ?? "").replace(/\D/g, "").replace(/^(?:0092|92|0)/, "");
+}
+
 export type PickedCustomer = {
   name: string;
   phone: string;
+  address: string;
   /** Set once an existing customer is recognised. */
   matched: CustomerWithTotals | null;
 };
 
 /**
- * Name and phone for the bill, with a lookup over existing customers. Typing
- * either field searches; choosing a match fills both and shows what they
- * already owe, so credit is never extended blind.
+ * Name, phone and address for the bill, with a lookup over existing customers.
+ * Typing the name or the number searches; choosing a match fills all three and
+ * shows what they already owe, so credit is never extended blind.
  */
 export function CustomerField({
   value,
@@ -41,23 +51,60 @@ export function CustomerField({
   const { data } = useFetch<{ customers: CustomerWithTotals[] }>(
     shouldSearch ? `/api/customers${qs({ search, status: "active", limit: 8 })}` : null,
   );
-  const matches = data?.customers ?? [];
+  // Memoised so the recognition effect below doesn't re-run every render.
+  const matches = useMemo(() => data?.customers ?? [], [data]);
   const open = shouldSearch && matches.length > 0;
 
+  /**
+   * The server recognises a customer from an exact number or name whether or
+   * not the counter picked them from the list, and carries their balance onto
+   * the bill. Recognise the same people here, so the screen shows what the
+   * printed bill is going to say.
+   */
+  useEffect(() => {
+    if (value.matched || !matches.length) return;
+    const typedDigits = digitsOf(value.phone);
+    const typedName = value.name.trim().toLowerCase();
+    const exact = matches.find((c) =>
+      typedDigits
+        ? digitsOf(c.phone) === typedDigits
+        : Boolean(typedName) && c.name.trim().toLowerCase() === typedName,
+    );
+    // The typed name and phone are left exactly as keyed; only who they are
+    // — and so what they owe — is filled in.
+    if (exact) onChange({ ...value, matched: exact });
+  }, [matches, value, onChange]);
+
   function pick(customer: CustomerWithTotals) {
-    onChange({ name: customer.name, phone: customer.phone, matched: customer });
+    onChange({
+      name: customer.name,
+      phone: customer.phone,
+      address: customer.address,
+      matched: customer,
+    });
     setFocused(null);
     setHighlight(0);
   }
 
   function clear() {
-    onChange({ name: "", phone: "", matched: null });
+    onChange({ name: "", phone: "", address: "", matched: null });
   }
 
-  /** Editing either field means this is no longer the customer we matched. */
+  /** Editing name or phone means this is no longer the customer we matched. */
   function edit(patch: Partial<Omit<PickedCustomer, "matched">>) {
-    onChange({ name: value.name, phone: value.phone, ...patch, matched: null });
+    onChange({
+      name: value.name,
+      phone: value.phone,
+      address: value.address,
+      ...patch,
+      matched: null,
+    });
     setHighlight(0);
+  }
+
+  /** The address alone doesn't change who they are, so the match survives it. */
+  function editAddress(address: string) {
+    onChange({ ...value, address });
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -117,6 +164,19 @@ export function CustomerField({
             onKeyDown={onKeyDown}
           />
         </div>
+      </div>
+
+      <div className="mt-2 space-y-1">
+        <Label htmlFor="pos-address" className="text-xs">
+          Address
+        </Label>
+        <Input
+          id="pos-address"
+          placeholder="Printed on the bill"
+          autoComplete="off"
+          value={value.address}
+          onChange={(e) => editAddress(e.target.value)}
+        />
       </div>
 
       {open ? (

@@ -71,3 +71,7 @@ export async function parseBody<T>(req: Request, schema: ZodType<T>): Promise<T>
 export function notFound(what = "Record"): never {
   throw new HttpError(404, `${what} not found`);
 }
+
+export function badRequest(message: string): never {
+  throw new HttpError(400, message);
+}

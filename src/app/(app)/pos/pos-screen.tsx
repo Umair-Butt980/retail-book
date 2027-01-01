@@ -40,9 +40,12 @@ export type EditableBill = {
   id: string;
   billNo: string;
   discount: number;
-  paymentMethod: "cash" | "card" | "bank" | "credit";
+  paymentMethod: PaymentMethod;
+  paidAmount: number;
+  previousBalance: number;
   customerName: string;
   customerPhone: string;
+  customerAddress: string;
   items: {
     productId: string;
     name: string;
@@ -53,6 +56,8 @@ export type EditableBill = {
     minPrice: number;
   }[];
 };
+
+export type PaymentMethod = "cash" | "card" | "bank";
 
 /** Keeps a reserved number with the tab, so refreshing doesn't burn another. */
 const RESERVED_KEY = "retail-book:reserved-bill-no";
@@ -134,24 +139,51 @@ export function PosScreen({
   const [discount, setDiscount] = useState(
     editBill?.discount ? String(editBill.discount) : "",
   );
-  const [paymentMethod, setPaymentMethod] = useState<
-    "cash" | "card" | "bank" | "credit"
-  >(editBill?.paymentMethod ?? "cash");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
+    editBill?.paymentMethod ?? "cash",
+  );
   const [customer, setCustomer] = useState<PickedCustomer>({
     name: editBill?.customerName ?? "",
     phone: editBill?.customerPhone ?? "",
+    address: editBill?.customerAddress ?? "",
     matched: null,
   });
+  /**
+   * What was handed over. `null` means the bill is being settled in full —
+   * the usual case, so the counter types nothing at all.
+   */
+  const [received, setReceived] = useState<string | null>(
+    editBill ? String(editBill.paidAmount) : null,
+  );
   const [saving, setSaving] = useState(false);
   const [creatingProduct, setCreatingProduct] = useState(false);
+
+  // What this customer owed before today. An edited bill keeps the figure it
+  // was written with, so reprinting it doesn't rewrite history.
+  const previousBalance = editBill
+    ? editBill.previousBalance
+    : (customer.matched?.balance ?? 0);
 
   const totals = useMemo(() => {
     const subTotal = round2(
       cart.reduce((sum, line) => sum + line.price * line.qty, 0),
     );
     const off = Math.min(Math.max(Number(discount) || 0, 0), subTotal);
-    return { subTotal, discount: off, total: round2(subTotal - off) };
-  }, [cart, discount]);
+    const total = round2(subTotal - off);
+    const grandTotal = round2(total + previousBalance);
+    const paid =
+      received === null
+        ? grandTotal
+        : round2(Math.min(Math.max(Number(received) || 0, 0), grandTotal));
+    return {
+      subTotal,
+      discount: off,
+      total,
+      grandTotal,
+      paid,
+      balance: round2(grandTotal - paid),
+    };
+  }, [cart, discount, previousBalance, received]);
 
   const totalQty = round2(cart.reduce((sum, line) => sum + line.qty, 0));
 
@@ -275,13 +307,19 @@ export function PosScreen({
     setCart([]);
     setDiscount("");
     setPaymentMethod("cash");
-    setCustomer({ name: "", phone: "", matched: null });
+    setReceived(null);
+    setCustomer({ name: "", phone: "", address: "", matched: null });
     clearPick();
   }
 
   async function saveBill() {
     if (!cart.length) {
       toast.warning("Add at least one item first");
+      return;
+    }
+    // Credit has to be owed by somebody — the server refuses it otherwise.
+    if (totals.balance > 0 && !customer.name.trim() && !customer.phone.trim()) {
+      toast.error("Add a customer name or phone before leaving any amount unpaid");
       return;
     }
     setSaving(true);
@@ -294,8 +332,10 @@ export function PosScreen({
         })),
         discount: totals.discount,
         paymentMethod,
+        paidAmount: totals.paid,
         customerName: customer.name,
         customerPhone: customer.phone,
+        customerAddress: customer.address,
       };
 
       const { sale } = editBill
@@ -419,6 +459,11 @@ export function PosScreen({
                       >
                         <span className="min-w-0 flex-1 truncate">
                           {product.name}
+                          {product.sku ? (
+                            <span className="text-muted-foreground ml-2 text-xs uppercase">
+                              {product.sku}
+                            </span>
+                          ) : null}
                         </span>
                         <span className="shrink-0 tabular-nums">
                           {money(product.salePrice)}
@@ -670,10 +715,10 @@ export function PosScreen({
             />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Payment</Label>
+            <Label className="text-xs">Paid by</Label>
             <Select
               value={paymentMethod}
-              onValueChange={(v) => setPaymentMethod(v as typeof paymentMethod)}
+              onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}
             >
               <SelectTrigger className="w-full">
                 <SelectValue />
@@ -682,19 +727,10 @@ export function PosScreen({
                 <SelectItem value="cash">Cash</SelectItem>
                 <SelectItem value="card">Card</SelectItem>
                 <SelectItem value="bank">Bank transfer</SelectItem>
-                <SelectItem value="credit">On credit</SelectItem>
               </SelectContent>
             </Select>
           </div>
         </div>
-
-        {paymentMethod === "credit" &&
-        !customer.name.trim() &&
-        !customer.phone.trim() ? (
-          <p className="mt-2 text-xs text-amber-600">
-            Add a name or phone so this credit can be tracked.
-          </p>
-        ) : null}
 
         <Separator className="my-3" />
 
@@ -715,11 +751,75 @@ export function PosScreen({
               <span className="tabular-nums">- {money(totals.discount)}</span>
             </div>
           ) : null}
+          {previousBalance > 0 ? (
+            <>
+              <div className="flex justify-between font-medium">
+                <span>This bill</span>
+                <span className="tabular-nums">{money(totals.total)}</span>
+              </div>
+              <div className="flex justify-between text-amber-600">
+                <span>Previous balance</span>
+                <span className="tabular-nums">
+                  + {money(previousBalance)}
+                </span>
+              </div>
+            </>
+          ) : null}
           <div className="flex justify-between text-xl font-bold">
-            <span>Total</span>
-            <span className="tabular-nums">{money(totals.total)}</span>
+            <span>{previousBalance > 0 ? "Grand total" : "Total"}</span>
+            <span className="tabular-nums">{money(totals.grandTotal)}</span>
           </div>
         </div>
+
+        {/* What they actually hand over; anything short goes on their credit. */}
+        <div className="mt-3 space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="pos-received" className="text-xs">
+              Received
+            </Label>
+            {received !== null ? (
+              <button
+                type="button"
+                onClick={() => setReceived(null)}
+                className="text-muted-foreground hover:text-foreground text-xs underline"
+              >
+                Paid in full
+              </button>
+            ) : null}
+          </div>
+          <Input
+            id="pos-received"
+            inputMode="decimal"
+            value={received ?? String(totals.grandTotal)}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setReceived(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                saveBill();
+              }
+            }}
+            className="h-11 text-right text-base tabular-nums"
+          />
+        </div>
+
+        <div
+          className={cn(
+            "mt-2 flex justify-between text-sm font-semibold",
+            totals.balance > 0 && "text-amber-600",
+          )}
+        >
+          <span>{totals.balance > 0 ? "Goes on credit" : "Nothing owing"}</span>
+          <span className="tabular-nums">{money(totals.balance)}</span>
+        </div>
+
+        {totals.balance > 0 &&
+        !customer.name.trim() &&
+        !customer.phone.trim() ? (
+          <p className="mt-2 text-xs text-amber-600">
+            Add a name or phone so this credit can be tracked.
+          </p>
+        ) : null}
 
         <div className="mt-4 flex gap-2">
           <Button

@@ -185,23 +185,28 @@ export function DayCloseScreen() {
               tone={totals.netProfit >= 0 ? "positive" : "negative"}
             />
             <Separator />
-            <Row label="Cash sales" value={money(totals.cashSales)} muted />
+            <Row
+              label="Cash taken at the counter"
+              value={money(totals.cashSales)}
+              muted
+              hint={
+                totals.oldDuesOnBills > 0
+                  ? `includes ${money(totals.oldDuesOnBills)} against older credit`
+                  : undefined
+              }
+            />
             <Row
               label="Cash paid for stock"
               value={`- ${money(totals.purchasesPaidCash)}`}
               muted
             />
             <Row
-              label="Card / bank sales"
-              value={money(
-                round2(
-                  totals.salesTotal - totals.cashSales - totals.creditSales,
-                ),
-              )}
+              label="Card / bank taken"
+              value={money(totals.cardBankSales)}
               muted
             />
             <Row
-              label="Sales on credit"
+              label="Left on credit today"
               value={money(totals.creditSales)}
               muted
             />
@@ -454,12 +459,15 @@ function Row({
   muted,
   strong,
   tone,
+  hint,
 }: {
   label: string;
   value: string;
   muted?: boolean;
   strong?: boolean;
   tone?: "positive" | "negative";
+  /** A note under the label, for a figure that needs explaining. */
+  hint?: string;
 }) {
   return (
     <div className="flex items-center justify-between gap-2">
@@ -470,6 +478,9 @@ function Row({
         )}
       >
         {label}
+        {hint ? (
+          <span className="text-muted-foreground block text-xs">{hint}</span>
+        ) : null}
       </span>
       <span
         className={cn(

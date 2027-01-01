@@ -1,8 +1,10 @@
-import { route, ok, parseBody } from "@/lib/api";
+import { route, ok, parseBody, badRequest } from "@/lib/api";
 import { saleSchema } from "@/lib/validators";
 import { Sale } from "@/models/Sale";
 import { nextBillNo } from "@/models/Counter";
 import { findOrCreateCustomer } from "@/models/Customer";
+import { balanceOf } from "@/lib/customers";
+import { billFigures } from "@/lib/sales";
 import { applyStockChanges, buildSaleLines, saleTotals } from "@/lib/inventory";
 import { dateRange, pageLimit, searchRegex } from "@/lib/query";
 import { round2 } from "@/lib/format";
@@ -61,7 +63,23 @@ export const POST = route(async ({ req, user }) => {
   const customer = await findOrCreateCustomer(
     data.customerName,
     data.customerPhone,
+    data.customerAddress,
   );
+
+  // What they owed before this bill, read here rather than trusted from the
+  // counter — another till may have served them in the meantime.
+  const previousBalance = customer ? await balanceOf(customer) : 0;
+  const { grandTotal, paid } = billFigures({
+    subTotal,
+    discount: data.discount,
+    previousBalance,
+    paidAmount: data.paidAmount ?? total + previousBalance,
+  });
+
+  // Credit has to be owed by somebody; a walk-in leaves no-one to collect from.
+  if (!customer && paid < grandTotal) {
+    badRequest("Add a customer name or phone before leaving any amount unpaid");
+  }
 
   // Use the number this till reserved, unless something else already took it.
   const reserved =
@@ -78,9 +96,12 @@ export const POST = route(async ({ req, user }) => {
     total,
     profit,
     paymentMethod: data.paymentMethod,
+    previousBalance,
+    paidAmount: paid,
     customer: customer?._id ?? null,
     customerName: data.customerName,
     customerPhone: data.customerPhone,
+    customerAddress: data.customerAddress,
     note: data.note,
     createdBy: user.id,
     createdByName: user.name,

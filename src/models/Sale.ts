@@ -26,11 +26,28 @@ const SaleSchema = new Schema(
     total: { type: Number, required: true, min: 0 },
     /** (sale price - cost price) across items, minus the discount. */
     profit: { type: Number, required: true, default: 0 },
+    /**
+     * How the money handed over came in. "credit" is only ever found on bills
+     * written before part payment existed, where it meant nothing was paid;
+     * `saleReceived` below reads those correctly.
+     */
     paymentMethod: { type: String, enum: ["cash", "card", "bank", "credit"], default: "cash" },
+    /**
+     * What the customer owed before this bill was written, frozen so a
+     * reprinted bill still shows the figure the customer was handed.
+     */
+    previousBalance: { type: Number, default: 0, min: 0 },
+    /**
+     * Money handed over at the counter. It settles this bill first and then
+     * whatever was owed before, so it can exceed the bill's own total.
+     * Anything short of the grand total stays on the customer's credit.
+     */
+    paidAmount: { type: Number, default: 0, min: 0 },
     /** Set whenever the bill carries a name or phone; walk-in sales leave it null. */
     customer: { type: Schema.Types.ObjectId, ref: "Customer", default: null, index: true },
     customerName: { type: String, trim: true, default: "" },
     customerPhone: { type: String, trim: true, default: "" },
+    customerAddress: { type: String, trim: true, default: "" },
     note: { type: String, trim: true, default: "" },
     createdBy: { type: Schema.Types.ObjectId, ref: "User" },
     createdByName: { type: String, default: "" },

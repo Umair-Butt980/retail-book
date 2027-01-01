@@ -58,7 +58,9 @@ export function ProductPicker({
           <span
             className={cn("truncate", !selected && "text-muted-foreground")}
           >
-            {selected ? selected.name : placeholder}
+            {selected
+              ? `${selected.name}${selected.sku ? ` · ${selected.sku}` : ""}`
+              : placeholder}
           </span>
           <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
         </Button>
@@ -114,6 +116,11 @@ export function ProductPicker({
                   />
                   <span className="min-w-0 flex-1 truncate">
                     {product.name}
+                    {product.sku ? (
+                      <span className="text-muted-foreground ml-2 text-xs uppercase">
+                        {product.sku}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="text-muted-foreground text-xs tabular-nums">
                     {money(product.costPrice)}

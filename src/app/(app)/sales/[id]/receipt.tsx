@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useShop } from "@/components/shop-provider";
 import { money, qty as formatQty, round2 } from "@/lib/format";
 import { amountInWords } from "@/lib/amount-in-words";
+import { saleReceived } from "@/lib/sales";
 import { downloadSalePdf } from "@/lib/pdf";
 import type { Sale } from "@/types";
 
@@ -21,8 +22,9 @@ function billDate(value: string) {
 }
 
 /**
- * Blank ruled rows so a short bill still fills the page. A full A5 sheet holds
- * around 30 rows at this size, so a long bill needs no padding at all.
+ * Blank ruled rows so a short bill still fills the page. An A5 sheet holds
+ * roughly 25 rows at this size; beyond that the bill runs onto a second sheet
+ * and needs no padding at all.
  */
 const MIN_ROWS = 12;
 
@@ -40,6 +42,11 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
   const totalQty = round2(sale.items.reduce((sum, item) => sum + item.qty, 0));
   const blankRows = Math.max(MIN_ROWS - sale.items.length, 0);
   const addressLines = shop.address.split(/\r?\n/).filter(Boolean);
+
+  const previousBalance = round2(sale.previousBalance ?? 0);
+  const grandTotal = round2(sale.total + previousBalance);
+  const paid = saleReceived(sale);
+  const balance = round2(grandTotal - paid);
 
   return (
     <div className="mx-auto w-full max-w-[148mm] space-y-4 p-4 print:max-w-none print:p-0">
@@ -101,6 +108,11 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
               <strong>User :</strong> {sale.createdByName || "—"}
             </span>
           </div>
+          {sale.customerAddress ? (
+            <div>
+              <strong>Address :</strong> {sale.customerAddress}
+            </div>
+          ) : null}
         </div>
 
         <table className="bill-table mt-1.5 w-full border-collapse text-[10px]">
@@ -142,14 +154,21 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
               </tr>
             ))}
           </tbody>
-          <tfoot>
+        </table>
+
+        {/*
+          The totals sit in their own table rather than the item table's foot,
+          so a bill that runs onto a second sheet is totalled once, at the end.
+        */}
+        <table className="bill-table bill-totals w-full border-collapse text-[10px]">
+          <tbody>
             {sale.discount > 0 ? (
               <>
                 <tr>
                   <td colSpan={5} className="text-right font-medium">
                     Sub Total :
                   </td>
-                  <td className="text-right tabular-nums">
+                  <td className="w-24 text-right tabular-nums">
                     {money(sale.subTotal, false)}
                   </td>
                 </tr>
@@ -157,29 +176,65 @@ export function Receipt({ sale, canEdit }: { sale: Sale; canEdit: boolean }) {
                   <td colSpan={5} className="text-right font-medium">
                     Discount :
                   </td>
-                  <td className="text-right tabular-nums">
+                  <td className="w-24 text-right tabular-nums">
                     - {money(sale.discount, false)}
                   </td>
                 </tr>
               </>
             ) : null}
             <tr className="bill-total">
-              <td colSpan={3} className="text-right font-bold">
-                Total :
-              </td>
-              <td className="text-right font-bold tabular-nums">
+              <td className="w-10" />
+              <td className="w-20" />
+              <td className="text-right font-bold">Total :</td>
+              <td className="w-14 text-right font-bold tabular-nums">
                 {formatQty(totalQty)}
               </td>
-              <td />
-              <td className="text-right font-bold tabular-nums">
+              <td className="w-20" />
+              <td className="w-24 text-right font-bold tabular-nums">
                 {money(sale.total, false)}
               </td>
             </tr>
-          </tfoot>
+            {previousBalance > 0 ? (
+              <>
+                <tr>
+                  <td colSpan={5} className="text-right font-medium">
+                    Previous Balance :
+                  </td>
+                  <td className="text-right tabular-nums">
+                    {money(previousBalance, false)}
+                  </td>
+                </tr>
+                <tr className="bill-total">
+                  <td colSpan={5} className="text-right font-bold">
+                    Grand Total :
+                  </td>
+                  <td className="text-right font-bold tabular-nums">
+                    {money(grandTotal, false)}
+                  </td>
+                </tr>
+              </>
+            ) : null}
+            <tr>
+              <td colSpan={5} className="text-right font-medium">
+                Received :
+              </td>
+              <td className="text-right tabular-nums">
+                {money(paid, false)}
+              </td>
+            </tr>
+            <tr className="bill-total">
+              <td colSpan={5} className="text-right font-bold">
+                Balance :
+              </td>
+              <td className="text-right font-bold tabular-nums">
+                {money(balance, false)}
+              </td>
+            </tr>
+          </tbody>
         </table>
 
         <p className="mt-1.5 text-[10px] leading-snug">
-          <strong>Amount In Words:</strong> {amountInWords(sale.total)}
+          <strong>Amount In Words:</strong> {amountInWords(grandTotal)}
         </p>
 
         {sale.note ? (
