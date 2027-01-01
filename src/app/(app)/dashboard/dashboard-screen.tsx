@@ -25,7 +25,13 @@ import {
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   ChartContainer,
@@ -52,11 +58,19 @@ const expenseConfig = {
   expenses: { label: "Expenses", color: "var(--chart-4)" },
 } satisfies ChartConfig;
 
-const PIE_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+const PIE_COLORS = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+];
 
 export function DashboardScreen({ userName }: { userName: string }) {
   const [days, setDays] = useState<(typeof RANGES)[number]>(14);
-  const { data, loading, error } = useFetch<DashboardData>(`/api/dashboard?days=${days}`);
+  const { data, loading, error } = useFetch<DashboardData>(
+    `/api/dashboard?days=${days}`,
+  );
 
   if (loading && !data) {
     return (
@@ -76,8 +90,19 @@ export function DashboardScreen({ userName }: { userName: string }) {
   }
   if (!data) return null;
 
-  const { today, month, series, topProducts, expensesByCategory, vendors, inventory } = data;
-  const chartData = series.map((point) => ({ ...point, label: dayLabel(point.day) }));
+  const {
+    today,
+    month,
+    series,
+    topProducts,
+    expensesByCategory,
+    vendors,
+    inventory,
+  } = data;
+  const chartData = series.map((point) => ({
+    ...point,
+    label: dayLabel(point.day),
+  }));
 
   return (
     <PageShell>
@@ -86,7 +111,9 @@ export function DashboardScreen({ userName }: { userName: string }) {
         description="Today at a glance, and how the shop is trending."
         actions={
           <div className="flex items-center gap-2">
-            {data.dayClosed ? <Badge variant="secondary">Day closed</Badge> : null}
+            {data.dayClosed ? (
+              <Badge variant="secondary">Day closed</Badge>
+            ) : null}
             <Button asChild>
               <Link href="/pos">
                 <ShoppingCart className="size-4" /> New bill
@@ -118,9 +145,14 @@ export function DashboardScreen({ userName }: { userName: string }) {
           tone={today.expenses > 0 ? "warning" : "default"}
         />
         <StatCard
-          label="Cash in counter"
+          label="Cash movement today"
           value={money(today.expectedCash)}
-          hint="Cash sales less cash paid out"
+          hint={
+            today.expectedCash < 0
+              ? "More cash paid out than taken in"
+              : "Cash taken in, less cash paid out"
+          }
+          tone={today.expectedCash < 0 ? "negative" : "default"}
           icon={Banknote}
         />
       </div>
@@ -151,14 +183,22 @@ export function DashboardScreen({ userName }: { userName: string }) {
           <ChartContainer config={salesConfig} className="h-[260px] w-full">
             <AreaChart data={chartData} margin={{ left: 4, right: 8, top: 8 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
-              <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
+              <XAxis
+                dataKey="label"
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+                minTickGap={16}
+              />
               <YAxis
                 tickLine={false}
                 axisLine={false}
                 width={60}
                 tickFormatter={(value: number) => moneyShort(value)}
               />
-              <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
+              <ChartTooltip
+                content={<ChartTooltipContent indicator="line" />}
+              />
               <Area
                 dataKey="sales"
                 type="monotone"
@@ -191,15 +231,27 @@ export function DashboardScreen({ userName }: { userName: string }) {
             <ChartContainer config={expenseConfig} className="h-[220px] w-full">
               <BarChart data={chartData} margin={{ left: 4, right: 8, top: 8 }}>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
+                <XAxis
+                  dataKey="label"
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={8}
+                  minTickGap={16}
+                />
                 <YAxis
                   tickLine={false}
                   axisLine={false}
                   width={60}
                   tickFormatter={(value: number) => moneyShort(value)}
                 />
-                <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
-                <Bar dataKey="expenses" fill="var(--color-expenses)" radius={4} />
+                <ChartTooltip
+                  content={<ChartTooltipContent indicator="line" />}
+                />
+                <Bar
+                  dataKey="expenses"
+                  fill="var(--color-expenses)"
+                  radius={4}
+                />
               </BarChart>
             </ChartContainer>
           </CardContent>
@@ -209,7 +261,9 @@ export function DashboardScreen({ userName }: { userName: string }) {
         <Card>
           <CardHeader>
             <CardTitle>Expenses this month</CardTitle>
-            <CardDescription>{money(month.expenses)} across categories</CardDescription>
+            <CardDescription>
+              {money(month.expenses)} across categories
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {expensesByCategory.length === 0 ? (
@@ -218,25 +272,47 @@ export function DashboardScreen({ userName }: { userName: string }) {
               </p>
             ) : (
               <div className="flex flex-col items-center gap-4 sm:flex-row">
-                <ChartContainer config={{}} className="h-[180px] w-[180px] shrink-0">
+                <ChartContainer
+                  config={{}}
+                  className="h-[180px] w-[180px] shrink-0"
+                >
                   <PieChart>
-                    <ChartTooltip content={<ChartTooltipContent nameKey="category" hideLabel />} />
-                    <Pie data={expensesByCategory} dataKey="total" nameKey="category" innerRadius={40}>
+                    <ChartTooltip
+                      content={
+                        <ChartTooltipContent nameKey="category" hideLabel />
+                      }
+                    />
+                    <Pie
+                      data={expensesByCategory}
+                      dataKey="total"
+                      nameKey="category"
+                      innerRadius={40}
+                    >
                       {expensesByCategory.map((entry, index) => (
-                        <Cell key={entry.category} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                        <Cell
+                          key={entry.category}
+                          fill={PIE_COLORS[index % PIE_COLORS.length]}
+                        />
                       ))}
                     </Pie>
                   </PieChart>
                 </ChartContainer>
                 <ul className="w-full space-y-1 text-sm">
                   {expensesByCategory.slice(0, 6).map((entry, index) => (
-                    <li key={entry.category} className="flex items-center gap-2">
+                    <li
+                      key={entry.category}
+                      className="flex items-center gap-2"
+                    >
                       <span
                         className="size-2.5 shrink-0 rounded-full"
-                        style={{ background: PIE_COLORS[index % PIE_COLORS.length] }}
+                        style={{
+                          background: PIE_COLORS[index % PIE_COLORS.length],
+                        }}
                       />
                       <span className="truncate">{entry.category}</span>
-                      <span className="ml-auto tabular-nums">{money(entry.total)}</span>
+                      <span className="ml-auto tabular-nums">
+                        {money(entry.total)}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -248,13 +324,22 @@ export function DashboardScreen({ userName }: { userName: string }) {
 
       {/* Month summary */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Sales this month" value={money(month.salesTotal)} hint={`${month.salesCount} bills`} />
+        <StatCard
+          label="Sales this month"
+          value={money(month.salesTotal)}
+          hint={`${month.salesCount} bills`}
+        />
         <StatCard
           label="Net profit this month"
           value={money(month.netProfit)}
           tone={month.netProfit >= 0 ? "positive" : "negative"}
         />
-        <StatCard label="Owed to vendors" value={money(vendors.totalPayable)} icon={Truck} tone="warning" />
+        <StatCard
+          label="Owed to vendors"
+          value={money(vendors.totalPayable)}
+          icon={Truck}
+          tone="warning"
+        />
         <StatCard
           label="Stock value"
           value={money(inventory.stockValueCost)}
@@ -277,11 +362,15 @@ export function DashboardScreen({ userName }: { userName: string }) {
               <ul className="space-y-2 text-sm">
                 {topProducts.map((product) => (
                   <li key={product.id} className="flex items-start gap-2">
-                    <span className="min-w-0 flex-1 truncate">{product.name}</span>
+                    <span className="min-w-0 flex-1 truncate">
+                      {product.name}
+                    </span>
                     <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
                       {formatQty(product.qty)}
                     </span>
-                    <span className="shrink-0 tabular-nums">{money(product.revenue)}</span>
+                    <span className="shrink-0 tabular-nums">
+                      {money(product.revenue)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -297,15 +386,22 @@ export function DashboardScreen({ userName }: { userName: string }) {
           </CardHeader>
           <CardContent>
             {vendors.top.length === 0 ? (
-              <p className="text-muted-foreground text-sm">Nothing owed right now.</p>
+              <p className="text-muted-foreground text-sm">
+                Nothing owed right now.
+              </p>
             ) : (
               <ul className="space-y-2 text-sm">
                 {vendors.top.map((vendor) => (
                   <li key={vendor.id} className="flex items-center gap-2">
-                    <Link href={`/vendors/${vendor.id}`} className="min-w-0 flex-1 truncate hover:underline">
+                    <Link
+                      href={`/vendors/${vendor.id}`}
+                      className="min-w-0 flex-1 truncate hover:underline"
+                    >
                       {vendor.name}
                     </Link>
-                    <span className="shrink-0 font-medium tabular-nums">{money(vendor.balance)}</span>
+                    <span className="shrink-0 font-medium tabular-nums">
+                      {money(vendor.balance)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -323,13 +419,19 @@ export function DashboardScreen({ userName }: { userName: string }) {
           </CardHeader>
           <CardContent>
             {inventory.lowStock.length === 0 ? (
-              <p className="text-muted-foreground text-sm">Everything is well stocked.</p>
+              <p className="text-muted-foreground text-sm">
+                Everything is well stocked.
+              </p>
             ) : (
               <ul className="space-y-2 text-sm">
                 {inventory.lowStock.map((product) => (
                   <li key={product._id} className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate">{product.name}</span>
-                    <Badge variant={product.stock <= 0 ? "destructive" : "secondary"}>
+                    <span className="min-w-0 flex-1 truncate">
+                      {product.name}
+                    </span>
+                    <Badge
+                      variant={product.stock <= 0 ? "destructive" : "secondary"}
+                    >
                       {formatQty(product.stock, product.unit)}
                     </Badge>
                   </li>

@@ -26,6 +26,8 @@ export type PeriodTotals = {
   vendorPayments: number;
   /** Of those, the ones that actually left the till. */
   vendorCashPayments: number;
+  /** Paid on purchases, and the cash part of it. */
+  purchasesPaidCash: number;
   /** Money taken from customers against earlier credit. */
   customerReceipts: number;
   customerCashReceipts: number;
@@ -46,6 +48,7 @@ const EMPTY: PeriodTotals = {
   netProfit: 0,
   purchases: 0,
   purchasesPaid: 0,
+  purchasesPaidCash: 0,
   vendorPayments: 0,
   vendorCashPayments: 0,
   customerReceipts: 0,
@@ -84,9 +87,21 @@ export async function periodTotals(from: Date, to: Date): Promise<PeriodTotals> 
       { $match: { date: range } },
       { $group: { _id: null, total: { $sum: "$amount" } } },
     ]),
-    Purchase.aggregate<{ _id: null; total: number; paid: number }>([
+    Purchase.aggregate<{ _id: null; total: number; paid: number; paidCash: number }>([
       { $match: { date: range } },
-      { $group: { _id: null, total: { $sum: "$total" }, paid: { $sum: "$paidAmount" } } },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: "$total" },
+          paid: { $sum: "$paidAmount" },
+          // Goods paid for by bank or transfer never touch the till.
+          paidCash: {
+            $sum: {
+              $cond: [{ $eq: [{ $ifNull: ["$paymentMethod", "cash"] }, "cash"] }, "$paidAmount", 0],
+            },
+          },
+        },
+      },
     ]),
     VendorPayment.aggregate<{ _id: null; total: number; cash: number }>([
       { $match: { date: range } },
@@ -115,6 +130,7 @@ export async function periodTotals(from: Date, to: Date): Promise<PeriodTotals> 
   const expenses = round2(expenseRows[0]?.total ?? 0);
   const grossProfit = round2(sales?.profit ?? 0);
   const purchasesPaid = round2(purchaseRows[0]?.paid ?? 0);
+  const purchasesPaidCash = round2(purchaseRows[0]?.paidCash ?? 0);
   const vendorPayments = round2(paymentRows[0]?.total ?? 0);
   const vendorCashPayments = round2(paymentRows[0]?.cash ?? 0);
   const customerReceipts = round2(receiptRows[0]?.total ?? 0);
@@ -137,13 +153,14 @@ export async function periodTotals(from: Date, to: Date): Promise<PeriodTotals> 
     netProfit: round2(grossProfit - expenses),
     purchases: round2(purchaseRows[0]?.total ?? 0),
     purchasesPaid,
+    purchasesPaidCash,
     vendorPayments,
     vendorCashPayments,
     customerReceipts,
     customerCashReceipts,
     // What should be in the drawer: cash taken in, less cash paid out.
     expectedCash: round2(
-      cashSales + customerCashReceipts - expenses - purchasesPaid - vendorCashPayments,
+      cashSales + customerCashReceipts - expenses - purchasesPaidCash - vendorCashPayments,
     ),
   };
 }

@@ -4,13 +4,26 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, LockOpen, Plus, Printer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { PageHeader, PageShell } from "@/components/shared/page-header";
 import { ConfirmDialog } from "@/components/shared/confirm-button";
 import { ErrorState, TableSkeleton } from "@/components/shared/states";
@@ -34,7 +47,9 @@ type Response = {
 export function DayCloseScreen() {
   const shop = useShop();
   const [day, setDay] = useState(() => dayKey());
-  const { data, loading, error, reload } = useFetch<Response>(`/api/day-close?day=${day}`);
+  const { data, loading, error, reload } = useFetch<Response>(
+    `/api/day-close?day=${day}`,
+  );
 
   const [openingCash, setOpeningCash] = useState("0");
   const [countedCash, setCountedCash] = useState("");
@@ -110,7 +125,8 @@ export function DayCloseScreen() {
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm dark:border-emerald-900 dark:bg-emerald-950">
           <span className="flex items-center gap-2">
             <CheckCircle2 className="size-4 text-emerald-600" />
-            Closed by {dayClose?.closedByName} on {formatDateTime(dayClose?.closedAt)}
+            Closed by {dayClose?.closedByName} on{" "}
+            {formatDateTime(dayClose?.closedAt)}
           </span>
           <Button variant="ghost" size="sm" onClick={() => setReopening(true)}>
             <LockOpen className="size-4" /> Reopen day
@@ -133,12 +149,17 @@ export function DayCloseScreen() {
           <CardHeader>
             <CardTitle>Statement for {formatDate(day)}</CardTitle>
             <CardDescription>
-              {totals.salesCount} bill{totals.salesCount === 1 ? "" : "s"} rung up
+              {totals.salesCount} bill{totals.salesCount === 1 ? "" : "s"} rung
+              up
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <Row label="Sales billed" value={money(totals.grossSales)} />
-            <Row label="Discounts given" value={`- ${money(totals.discount)}`} muted />
+            <Row
+              label="Discounts given"
+              value={`- ${money(totals.discount)}`}
+              muted
+            />
             <Row label="Net sales" value={money(totals.salesTotal)} strong />
             <Row
               label="Cost of goods sold"
@@ -146,8 +167,16 @@ export function DayCloseScreen() {
               muted
             />
             <Separator />
-            <Row label="Gross profit" value={money(totals.grossProfit)} strong />
-            <Row label="Shop expenses" value={`- ${money(totals.expenses)}`} muted />
+            <Row
+              label="Gross profit"
+              value={money(totals.grossProfit)}
+              strong
+            />
+            <Row
+              label="Shop expenses"
+              value={`- ${money(totals.expenses)}`}
+              muted
+            />
             <Separator />
             <Row
               label="Net profit for the day"
@@ -157,10 +186,35 @@ export function DayCloseScreen() {
             />
             <Separator />
             <Row label="Cash sales" value={money(totals.cashSales)} muted />
-            <Row label="Card / bank sales" value={money(round2(totals.salesTotal - totals.cashSales - totals.creditSales))} muted />
-            <Row label="Sales on credit" value={money(totals.creditSales)} muted />
-            <Row label="Stock purchased" value={money(totals.purchases)} muted />
-            <Row label="Paid to vendors" value={money(totals.vendorPayments)} muted />
+            <Row
+              label="Cash paid for stock"
+              value={`- ${money(totals.purchasesPaidCash)}`}
+              muted
+            />
+            <Row
+              label="Card / bank sales"
+              value={money(
+                round2(
+                  totals.salesTotal - totals.cashSales - totals.creditSales,
+                ),
+              )}
+              muted
+            />
+            <Row
+              label="Sales on credit"
+              value={money(totals.creditSales)}
+              muted
+            />
+            <Row
+              label="Stock purchased"
+              value={money(totals.purchases)}
+              muted
+            />
+            <Row
+              label="Paid to vendors"
+              value={money(totals.vendorPayments)}
+              muted
+            />
             <Row
               label="Received from customers"
               value={money(totals.customerReceipts)}
@@ -173,7 +227,9 @@ export function DayCloseScreen() {
         <Card>
           <CardHeader>
             <CardTitle>Cash in the drawer</CardTitle>
-            <CardDescription>Compare what should be there with what is.</CardDescription>
+            <CardDescription>
+              Compare what should be there with what is.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="space-y-2">
@@ -181,7 +237,9 @@ export function DayCloseScreen() {
               <Input
                 id="opening-cash"
                 inputMode="decimal"
-                value={closed ? String(dayClose?.openingCash ?? 0) : openingCash}
+                value={
+                  closed ? String(dayClose?.openingCash ?? 0) : openingCash
+                }
                 onChange={(e) => setOpeningCash(e.target.value)}
                 disabled={closed}
                 className="tabular-nums"
@@ -193,7 +251,9 @@ export function DayCloseScreen() {
                 id="counted-cash"
                 inputMode="decimal"
                 placeholder="What you actually counted"
-                value={closed ? String(dayClose?.countedCash ?? 0) : countedCash}
+                value={
+                  closed ? String(dayClose?.countedCash ?? 0) : countedCash
+                }
                 onChange={(e) => setCountedCash(e.target.value)}
                 disabled={closed}
                 className="tabular-nums"
@@ -205,14 +265,20 @@ export function DayCloseScreen() {
             <div className="space-y-1 text-sm">
               <Row
                 label="Expected in drawer"
-                value={money(closed ? (dayClose?.totals.expectedCash ?? 0) : expectedCash)}
+                value={money(
+                  closed ? (dayClose?.totals.expectedCash ?? 0) : expectedCash,
+                )}
                 strong
               />
               <Row
                 label="Difference"
-                value={money(closed ? (dayClose?.totals.cashDifference ?? 0) : difference)}
+                value={money(
+                  closed ? (dayClose?.totals.cashDifference ?? 0) : difference,
+                )}
                 tone={
-                  (closed ? (dayClose?.totals.cashDifference ?? 0) : difference) < 0
+                  (closed
+                    ? (dayClose?.totals.cashDifference ?? 0)
+                    : difference) < 0
                     ? "negative"
                     : "positive"
                 }
@@ -232,8 +298,16 @@ export function DayCloseScreen() {
               />
             </div>
 
-            <Button className="w-full" onClick={closeDay} disabled={busy || closed}>
-              {closed ? "Day already closed" : busy ? "Closing…" : "Close the counter"}
+            <Button
+              className="w-full"
+              onClick={closeDay}
+              disabled={busy || closed}
+            >
+              {closed
+                ? "Day already closed"
+                : busy
+                  ? "Closing…"
+                  : "Close the counter"}
             </Button>
           </CardContent>
         </Card>
@@ -245,16 +319,24 @@ export function DayCloseScreen() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle>Expenses on {formatDate(day)}</CardTitle>
-              <CardDescription>{money(totals.expenses)} in total</CardDescription>
+              <CardDescription>
+                {money(totals.expenses)} in total
+              </CardDescription>
             </div>
-            <Button size="sm" variant="outline" onClick={() => setExpenseOpen(true)}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setExpenseOpen(true)}
+            >
               <Plus className="size-4" /> Add expense
             </Button>
           </div>
         </CardHeader>
         <CardContent>
           {expenses.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No expenses recorded for this day.</p>
+            <p className="text-muted-foreground text-sm">
+              No expenses recorded for this day.
+            </p>
           ) : (
             <ul className="divide-y">
               {expenses.map((expense) => (
@@ -263,7 +345,9 @@ export function DayCloseScreen() {
                   <span className="text-muted-foreground min-w-0 flex-1 truncate text-sm">
                     {expense.note || "—"}
                   </span>
-                  <span className="font-medium tabular-nums">{money(expense.amount)}</span>
+                  <span className="font-medium tabular-nums">
+                    {money(expense.amount)}
+                  </span>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -271,7 +355,9 @@ export function DayCloseScreen() {
                     aria-label="Delete expense"
                     onClick={async () => {
                       try {
-                        await api(`/api/expenses/${expense._id}`, { method: "DELETE" });
+                        await api(`/api/expenses/${expense._id}`, {
+                          method: "DELETE",
+                        });
                         toast.success("Expense deleted");
                         refresh();
                       } catch (err) {
@@ -308,13 +394,21 @@ export function DayCloseScreen() {
                   className="cursor-pointer"
                   onClick={() => setDay(entry.day)}
                 >
-                  <TableCell className="font-medium">{formatDate(entry.day)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{money(entry.totals.salesTotal)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{money(entry.totals.expenses)}</TableCell>
+                  <TableCell className="font-medium">
+                    {formatDate(entry.day)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {money(entry.totals.salesTotal)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {money(entry.totals.expenses)}
+                  </TableCell>
                   <TableCell
                     className={cn(
                       "text-right tabular-nums",
-                      entry.totals.netProfit >= 0 ? "text-emerald-600" : "text-red-600",
+                      entry.totals.netProfit >= 0
+                        ? "text-emerald-600"
+                        : "text-red-600",
                     )}
                   >
                     {money(entry.totals.netProfit)}
@@ -369,7 +463,14 @@ function Row({
 }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className={cn(muted && "text-muted-foreground", strong && "font-semibold")}>{label}</span>
+      <span
+        className={cn(
+          muted && "text-muted-foreground",
+          strong && "font-semibold",
+        )}
+      >
+        {label}
+      </span>
       <span
         className={cn(
           "tabular-nums",

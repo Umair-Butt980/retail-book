@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Check, Loader2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/client";
 import type { Role, User } from "@/types";
 
@@ -42,6 +43,30 @@ export function UserDialog({
   const [username, setUsername] = useState(user?.username ?? "");
   const [password, setPassword] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
+  // The new password stays locked until the present one has been proven.
+  const [verified, setVerified] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const locked = Boolean(user) && Boolean(isSelf) && !verified;
+
+  async function verifyCurrent() {
+    if (!currentPassword) {
+      toast.warning("Enter your current password first");
+      return;
+    }
+    setVerifying(true);
+    try {
+      await api("/api/auth/verify-password", {
+        json: { password: currentPassword },
+      });
+      setVerified(true);
+      toast.success("Password confirmed — you can set a new one");
+    } catch (err) {
+      setVerified(false);
+      toast.error(errorMessage(err));
+    } finally {
+      setVerifying(false);
+    }
+  }
   const [role, setRole] = useState<Role>(user?.role ?? "employee");
   const [active, setActive] = useState(user?.active ?? true);
   const [busy, setBusy] = useState(false);
@@ -121,15 +146,51 @@ export function UserDialog({
           {user && isSelf ? (
             <div className="space-y-2">
               <Label htmlFor="user-current-password">Current password</Label>
-              <Input
-                id="user-current-password"
-                type="password"
-                autoComplete="current-password"
-                required={Boolean(password)}
-                placeholder="Needed only when setting a new password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-              />
+              <div className="flex gap-2">
+                <Input
+                  id="user-current-password"
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="Enter it to unlock the new password"
+                  value={currentPassword}
+                  onChange={(e) => {
+                    setCurrentPassword(e.target.value);
+                    setVerified(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void verifyCurrent();
+                    }
+                  }}
+                  disabled={verified}
+                />
+                {verified ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      setVerified(false);
+                      setCurrentPassword("");
+                      setPassword("");
+                    }}
+                  >
+                    <Check className="size-4 text-emerald-600" /> Confirmed
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={verifyCurrent}
+                    disabled={verifying || !currentPassword}
+                  >
+                    {verifying ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : null}
+                    Verify
+                  </Button>
+                )}
+              </div>
             </div>
           ) : null}
 
@@ -142,9 +203,17 @@ export function UserDialog({
               type="password"
               autoComplete="new-password"
               required={!user}
-              placeholder={user ? "Leave blank to keep the current one" : ""}
+              disabled={locked}
+              placeholder={
+                locked
+                  ? "Confirm your current password first"
+                  : user
+                    ? "Leave blank to keep the current one"
+                    : ""
+              }
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              className={locked ? "bg-muted cursor-not-allowed" : undefined}
             />
             {user && !isSelf ? (
               <p className="text-muted-foreground text-xs">

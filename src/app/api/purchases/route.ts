@@ -57,6 +57,7 @@ export const POST = route(
       items,
       total,
       paidAmount: data.paidAmount,
+      paymentMethod: data.paymentMethod,
       note: data.note,
       createdBy: user.id,
       createdByName: user.name,

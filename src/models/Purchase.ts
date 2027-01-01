@@ -22,6 +22,8 @@ const PurchaseSchema = new Schema(
     total: { type: Number, required: true, min: 0 },
     /** Paid on the spot. Anything left becomes vendor credit. */
     paidAmount: { type: Number, default: 0, min: 0 },
+    /** How that payment was made — only cash comes out of the till. */
+    paymentMethod: { type: String, enum: ["cash", "bank", "other"], default: "cash" },
     note: { type: String, trim: true, default: "" },
     createdBy: { type: Schema.Types.ObjectId, ref: "User" },
     createdByName: { type: String, default: "" },

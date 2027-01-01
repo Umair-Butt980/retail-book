@@ -58,6 +58,7 @@ export const PATCH = route<Ctx>(
       items,
       total,
       paidAmount: data.paidAmount,
+      paymentMethod: data.paymentMethod,
       note: data.note,
     });
     await purchase.save();

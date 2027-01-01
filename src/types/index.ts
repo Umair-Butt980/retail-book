@@ -169,6 +169,7 @@ export type Purchase = {
   items: PurchaseItem[];
   total: number;
   paidAmount: number;
+  paymentMethod: "cash" | "bank" | "other";
   note: string;
   createdByName: string;
 };
@@ -220,6 +221,7 @@ export type PeriodTotals = {
   netProfit: number;
   purchases: number;
   purchasesPaid: number;
+  purchasesPaidCash: number;
   vendorPayments: number;
   vendorCashPayments: number;
   customerReceipts: number;

@@ -113,6 +113,7 @@ export const purchaseSchema = z.object({
   date: dateish.optional(),
   items: z.array(lineItem).min(1, "Add at least one item to the purchase"),
   paidAmount: money.default(0),
+  paymentMethod: z.enum(["cash", "bank", "other"]).default("cash"),
   note: z.string().trim().default(""),
 });
 

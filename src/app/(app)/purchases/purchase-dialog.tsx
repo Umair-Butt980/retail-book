@@ -62,6 +62,9 @@ export function PurchaseDialog({
     purchase ? String(purchase.paidAmount) : "0",
   );
   const [note, setNote] = useState(purchase?.note ?? "");
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "bank" | "other">(
+    purchase?.paymentMethod ?? "cash",
+  );
   const [rows, setRows] = useState<Row[]>(() =>
     purchase
       ? purchase.items.map((item, index) => ({
@@ -187,6 +190,7 @@ export function PurchaseDialog({
         date,
         items,
         paidAmount: paid,
+        paymentMethod,
         note,
       };
       if (purchase) {
@@ -366,7 +370,28 @@ export function PurchaseDialog({
                   className="tabular-nums"
                 />
               </div>
-              <div className="space-y-2 sm:col-span-2">
+              <div className="space-y-2">
+                <Label>Paid by</Label>
+                <Select
+                  value={paymentMethod}
+                  onValueChange={(v) =>
+                    setPaymentMethod(v as "cash" | "bank" | "other")
+                  }
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="cash">Cash from the till</SelectItem>
+                    <SelectItem value="bank">Bank transfer</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-muted-foreground text-xs">
+                  Only cash affects the counter&apos;s cash.
+                </p>
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="purchase-note">Note</Label>
                 <Input
                   id="purchase-note"
